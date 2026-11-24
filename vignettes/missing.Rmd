@@ -68,7 +68,7 @@ imputations = imputed(fit, width = 0.8)
 imputations
 ```
 
-Use `fitted()` for the expected response at each row and `predict()` for a fresh response. Both return all rows, so you can use `filter(is.na(y))` to inspect the missing responses. For this model, predictions and imputations at the gaps have the same distribution. In a [time series](#imputations-in-time-series), they can differ, and `imputed()` use more available information.
+Use `fitted()` for the expected response at each row and `predict()` for a fresh response. Both return all rows, so you can use `filter(is.na(y))` to inspect the missing responses. For this model, predictions and imputations at the gaps have the same distribution. In a [time series](#imputations-in-time-series), they can differ, and `imputed()` uses more available information.
 
 
 ## Visualizing imputations

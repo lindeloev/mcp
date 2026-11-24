@@ -113,7 +113,7 @@ assert_model_data = function(data, par_x, rhs_vars = character(), group_cols = c
 assert_reserved_output_namespace = function(col_names, context = "data", extra = NULL) {
   reserved_output = c(
     ".mean", ".sd", ".lower", ".upper",
-    ".epred", ".linpred", ".prediction", ".residual", ".loglik",
+    ".epred", ".linpred", ".prediction", ".residual", ".loglik", ".imputed",
     ".draw", ".chain", ".iteration", ".row",
     extra
   )

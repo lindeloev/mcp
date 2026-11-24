@@ -72,10 +72,6 @@ test_that("missing-response predictions target the conditional response distribu
   expect_identical(log_lik(fit, arma = FALSE, summary = TRUE)$.row, c(1L, 3L))
   expect_identical(colnames(log_lik(fit, arma = FALSE)), c("1", "3"))
   expect_equal(nrow(imputed(demo_fit)), 0L)
-
-  fit$data$.imputed = "user column"
-  expect_error(imputed(fit, summary = FALSE), "data contain a column named `.imputed`", fixed = TRUE)
-  expect_identical(imputed(fit)$.imputed, "user column")
   expect_identical(colnames(imputed(fit, summary = FALSE, draws_format = "matrix")), "2")
 })
 

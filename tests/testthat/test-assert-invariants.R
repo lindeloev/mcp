@@ -55,7 +55,7 @@ test_that("simulation validates required response auxiliaries", {
 
 
 test_that("data columns colliding with reserved output namespace are rejected early", {
-  reserved = c(".mean", ".sd", ".lower", ".upper", ".epred", ".prediction", ".residual", ".loglik", ".draw", ".chain", ".iteration", ".row")
+  reserved = c(".mean", ".sd", ".lower", ".upper", ".epred", ".prediction", ".residual", ".loglik", ".imputed", ".draw", ".chain", ".iteration", ".row")
   for (name in reserved) {
     bad_data = data.frame(x = 1:4, y = 1:4)
     bad_data[[name]] = c(1, 2, 1, 2)

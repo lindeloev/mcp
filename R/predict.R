@@ -461,36 +461,22 @@ imputed = function(fit, complete = FALSE, summary = TRUE, width = 0.95, rate = F
   assert_width(width, false_ok = TRUE)
   assert_rate(rate, fit)
   draws_format = rlang::arg_match0(draws_format, c("tidy", "matrix"))
-  if (!summary && draws_format == "tidy" && ".imputed" %in% names(fit$data))
-    stop("The fitted data contain a column named `.imputed`. Use `draws_format = \"matrix\"` for the draws.", call. = FALSE)
 
-  # Helpful recoding
-  parameter_draws = mcmclist_draws(fit)
-  data_columns = mcp_columns(fit)
-  y = fit$data[[data_columns$response]]
-  missing_response = is.na(y)
-  missing_rows = which(missing_response)
-  imputations = fit$.internal$imputed_response
-  if (length(missing_rows) > 0 && is.null(imputations))
-    stop("No posterior imputations are available for the missing responses in this fit. Refit with a model that supports response imputation.", call. = FALSE)
-
-  # With no imputations, get draw identifiers from a single parameter
-  draws = if (is.null(imputations)) parameter_draws[, 1, drop = FALSE] else imputations
-  draws = tibble::as_tibble(posterior::as_draws_df(draws))
+  # Draw identifiers, as in as_draws_df(fit)
+  draws = tibble::as_tibble(posterior::as_draws_df(mcmclist_draws(fit)[, 1, drop = FALSE]))[c(".chain", ".iteration", ".draw")]
   checkmate::assert_int(ndraws, lower = 1, upper = nrow(draws), null.ok = TRUE)
   if (!is.null(ndraws))
     draws = dplyr::arrange(dplyr::sample_n(draws, ndraws), .data$.draw)
 
-  # Get imputed draws or all draws
-  nodes = if (length(missing_rows) > 0) paste0(data_columns$response, "[", missing_rows, "]")
-  values = t(as.matrix(draws[nodes]))
-  rows = missing_rows
-  if (complete) {
-    completed = matrix(y, nrow = length(y), ncol = nrow(draws))
-    completed[missing_rows, ] = values
-    values = completed
-    rows = seq_along(y)
-  }
+  # Rows-by-draws matrix of the completed response
+  data_columns = mcp_columns(fit)
+  y = fit$data[[data_columns$response]]
+  missing_response = is.na(y)
+  if (any(missing_response) && is.null(fit$.internal$imputed_response))
+    stop("This fit has missing responses but no imputations, e.g., because it was fitted with custom `jags_code`.", call. = FALSE)
+  values = if (any(missing_response)) get_imputed_response(fit, y, draws$.draw) else matrix(y, length(y), nrow(draws))
+  rows = if (complete) seq_along(y) else which(missing_response)
+  values = values[rows, , drop = FALSE]
 
   # Begin constructing return
   data = fit$data[rows, , drop = FALSE]
@@ -523,7 +509,7 @@ imputed = function(fit, complete = FALSE, summary = TRUE, width = 0.95, rate = F
   # summary == FALSE, draws_format == "tidy"
   tibble::as_tibble(c(
     lapply(data, rep, each = nrow(draws)),
-    lapply(draws[c(".chain", ".iteration", ".draw")], rep, times = length(rows)),
+    lapply(draws, rep, times = length(rows)),
     list(.imputed = as.vector(t(values)))
   ))
 }
