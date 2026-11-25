@@ -206,10 +206,16 @@ test_that("prediction interfaces share conditional and replicated GARMA behavior
   for (method in list(fitted, predict, residuals)) {
     expect_error(
       method(fit, newdata = novel_missing),
-      "supported only for the original fitted data",
+      "Earlier gaps are supported only in the original fitted data",
       fixed = TRUE
     )
   }
+
+  # Missing responses after the last observed response are forecasts from their history
+  forecast_data = data.frame(x = 1:3, y = c(10, NA, NA))
+  expect_equal(predict(fit, newdata = forecast_data, summary = FALSE)$.prediction, rep(c(0, 5, 2.5), each = 2), tolerance = 0.01)
+  expect_equal(fitted(fit, newdata = forecast_data, summary = FALSE)$.epred, rep(c(0, 5, 2.5), each = 2), tolerance = 0.01)
+  expect_true(all(is.na(residuals(fit, newdata = forecast_data)$.mean[2:3])))
 
   fit$data$y[2] = NA
   set.seed(42)
@@ -371,7 +377,8 @@ test_that("one GARMA recurrence handles generated and supplied histories", {
     set.seed(21)
     generated = suppressMessages(do.call(simulate_garma, args))
     supplied = do.call(simulate_garma, c(args, list(y = generated$y)))
-    expect_equal(supplied, generated)
+    expect_true(all(generated$generated) && !any(supplied$generated))
+    expect_equal(supplied[names(supplied) != "generated"], generated[names(generated) != "generated"])
 
     # Independent row-by-row reference for each draw: coefficients belong to the
     # current row; history crosses segment changes but never independent series.

@@ -474,9 +474,11 @@ get_garma_threshold_jags_code = function(coefs) {
 #' @param threshold Observation threshold that keeps the link of the response finite.
 #' @param dpars Distributional parameters on the response scale (rows x draws) to generate responses.
 #' @param data Response auxiliaries, e.g., `trials`, one value per row.
-#' @param y The observed response, one value per row or rows x draws. `NULL` generates fresh series.
+#' @param y The observed response, one value per row or rows x draws. Missing responses are
+#'   generated from their history, and `NULL` generates fresh series.
 #' @param series The series of each row, or `NULL` for a single series.
-#' @return A list with the response `y` (rows x draws), `link_mu` including the AR/MA terms, and these AR/MA terms (`resid_garma`).
+#' @return A list with the response `y` (rows x draws) including generated responses, `generated` (whether
+#'   each row was generated), `link_mu` including the AR/MA terms, and these AR/MA terms (`resid_garma`).
 #' @noRd
 simulate_garma = function(link_mu, ar, ma, threshold, family, dpars, data = list(), y = NULL, series = NULL) {
   assert_arma_thresholds(family, threshold, data)
@@ -486,8 +488,8 @@ simulate_garma = function(link_mu, ar, ma, threshold, family, dpars, data = list
   if (anyDuplicated(runs$values))
     stop_github("Rows belonging to each series must be contiguous.")
 
-  generate = is.null(y)
-  y = matrix(if (generate) NA_real_ else y, nrow(link_mu), ncol(link_mu))
+  y = matrix(if (is.null(y)) NA_real_ else y, nrow(link_mu), ncol(link_mu))
+  generated = is.na(y[, 1])
   link_y = matrix(family$linkfun(family$garma$observed_r(y, data, threshold)), nrow(y))
 
   # Link-scale residuals: resid_abs from link_mu, resid_ma (innovations) after also
@@ -503,17 +505,18 @@ simulate_garma = function(link_mu, ar, ma, threshold, family, dpars, data = list
     for (lag in seq_len(min(length(ma), current_position - 1)))
       resid_garma[rows, ] = resid_garma[rows, ] + ma[[lag]][rows, ] * resid_ma[rows - lag, ]
 
-    # A fresh series draws each response given the generated history
-    if (generate) {
-      row_dpars = lapply(dpars, function(value) value[rows, , drop = FALSE])
-      row_dpars$mu = family$linkinv(link_mu[rows, , drop = FALSE] + resid_garma[rows, , drop = FALSE])
-      row_data = lapply(data, function(value) value[rows])
-      y[rows, ] = family_r(family, "simulate")(length(rows) * ncol(y), row_dpars, row_data)
-      link_y[rows, ] = family$linkfun(family$garma$observed_r(y[rows, ], row_data, threshold))
+    # Draw missing responses given their history, e.g., fresh series or forecasts
+    generate_rows = rows[generated[rows]]
+    if (length(generate_rows) > 0) {
+      row_dpars = lapply(dpars, function(value) value[generate_rows, , drop = FALSE])
+      row_dpars$mu = family$linkinv(link_mu[generate_rows, , drop = FALSE] + resid_garma[generate_rows, , drop = FALSE])
+      row_data = lapply(data, function(value) value[generate_rows])
+      y[generate_rows, ] = family_r(family, "simulate")(length(generate_rows) * ncol(y), row_dpars, row_data)
+      link_y[generate_rows, ] = family$linkfun(family$garma$observed_r(y[generate_rows, ], row_data, threshold))
     }
     resid_abs[rows, ] = link_y[rows, ] - link_mu[rows, ]
     resid_ma[rows, ] = resid_abs[rows, ] - resid_garma[rows, ]
   }
 
-  list(y = y, link_mu = link_mu + resid_garma, resid_garma = resid_garma)
+  list(y = y, generated = generated, link_mu = link_mu + resid_garma, resid_garma = resid_garma)
 }

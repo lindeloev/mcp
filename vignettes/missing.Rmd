@@ -68,7 +68,7 @@ imputations = imputed(fit, width = 0.8)
 imputations
 ```
 
-Use `fitted()` for the expected response at each row and `predict()` for a fresh response. Both return all rows, so you can use `filter(is.na(y))` to inspect the missing responses. For this model, predictions and imputations at the gaps have the same distribution. In a [time series](#imputations-in-time-series), they can differ, and `imputed()` uses more available information.
+`fitted()` and `predict()` also return the rows with missing responses because they evaluate the model at every row. Use `imputed()` for the missing responses themselves: in a [time series](#imputations-in-time-series), only imputations use the observed responses after a gap.
 
 
 ## Visualizing imputations
@@ -141,7 +141,7 @@ datasets[1]
 
 Use `imputed()` to fill a gap in an AR/MA series. The observed responses on both sides can inform the imputation. For example, in a Gaussian AR(1) model with mean 0 and coefficient 0.8, the middle response in `c(0, NA, 10)` has an imputed mean of about 4.9. The fresh prediction at that row has mean 0, based on the preceding response.
 
-Default `predict()` uses the history up to each row to generate a fresh response. Earlier imputations in that history can already contain information from later observations. Use `predict(fit, arma = "replicate")` to generate a fresh series recursively. See the [time-series article](../articles/arma.html) for examples.
+Default `predict()` uses the history up to each row to generate a fresh response. Earlier imputations in that history can already contain information from later observations, so predictions after a gap are in-sample evaluations rather than forecasts. Missing responses after the last observed response have no later observations, so they are forecasts generated recursively from their history. This also works in `newdata`. Use `predict(fit, arma = "replicate")` to generate a fresh series recursively. See the [time-series article](../articles/arma.html) for examples.
 
 
 # Supported models and limitations

@@ -60,13 +60,16 @@ pp_eval = function(
   conditional_garma = evaluating_arma && !replicate_garma &&
     (type %in% c("predict", "residuals") ||
        (type == "fitted" && dpar %in% c("epred", "mu")))
-  if (conditional_garma && !using_original_data &&
-      data_columns$response %in% names(newdata) && anyNA(newdata[[data_columns$response]]))
+  # Missing responses before a later observed response use retained imputations as history.
+  # Later missing responses, e.g., forecasts, are generated from their history.
+  impute_response = conditional_garma && has_missing_garma_history(fit, newdata)
+  if (impute_response && !using_original_data)
     stop(
-      "Conditional GARMA evaluation with missing responses is supported only for ",
-      "the original fitted data, where retained posterior imputations are available. ",
-      "Use `predict(..., arma = \"replicate\")` to generate fresh replicated response series from ",
-      "predictor-only `newdata`.",
+      "With `arma = TRUE`, missing responses in `newdata` are supported only after the last observed ",
+      "response in each series, e.g., to forecast. Earlier gaps are supported only in the original fitted ",
+      "data, where retained posterior imputations are available. To forecast from data with such gaps, ",
+      "include the future rows with missing responses when fitting. Use `predict(..., arma = \"replicate\")` ",
+      "to generate fresh replicated response series from predictor-only `newdata`.",
       call. = FALSE
     )
 
@@ -131,7 +134,6 @@ pp_eval = function(
   y = if (!replicate_garma) newdata[[data_columns$response]]  # NULL generates fresh AR/MA series
 
   # Complete the conditional history using the retained JAGS imputations
-  impute_response = conditional_garma && anyNA(y)
   if (impute_response) {
     if (prior)
       stop("Missing GARMA histories require posterior draws. Use `arma = \"replicate\"` for prior prediction.", call. = FALSE)
@@ -280,10 +282,15 @@ get_value_col = function(type, dpar = "epred", scale = "response") {
 #' `loo()` or `waic()` because estimating information criteria for reduced
 #' models requires refitting.
 #'
-#' Use [imputed()] to extract draws of missing responses in the fitted data.
-#' `fitted()` gives expected responses and `predict()` gives fresh predictions,
-#' including at rows where the response column contains `NA`. In AR/MA models,
-#' imputations supply missing responses in the history for later rows.
+#' Use [imputed()] to get the missing responses in the fitted data. `fitted()` and
+#' `predict()` also return rows where the response is `NA`, but they are not
+#' imputations: in AR/MA models, they evaluate each row given its history, while
+#' imputations use all observed responses. In AR/MA models,
+#' imputations supply missing responses in the history for later observed rows.
+#' Missing responses after the last observed response in a series are instead
+#' generated from their history, i.e., forecasts. Predictions after a gap are
+#' in-sample evaluations: the imputations, as well as the parameters, are informed by later
+#' observations. Validate forecasts on held-out later data instead.
 #'
 #' @param group_effects Group-level effects to include. One of:
 #'   * `TRUE` All group-level deviations.
@@ -303,7 +310,8 @@ get_value_col = function(type, dpar = "epred", scale = "response") {
 #' - For models with `ar()` or `ma()`: `fitted()`, `residuals()`, `log_lik()`,
 #'   and `predict()` condition on the response history by default,
 #'   so `newdata` must include the response. For `fitted()`, `predict()`, and
-#'   `residuals()`, missing response histories are supported only in the original
+#'   `residuals()`, missing responses after the last observed response in a
+#'   series are forecasts, generated recursively from their history. Earlier gaps are supported only in the original
 #'   fitted data, using retained posterior imputations as histories. Predictions
 #'   are fresh response draws, including at missing rows. With `arma = "replicate"`,
 #'   `predict()` and [`posterior_predict()`][rstantools::posterior_predict] generate
@@ -340,8 +348,9 @@ get_value_col = function(type, dpar = "epred", scale = "response") {
 #'     `pp_check()` (where it is the default). Applies equally to prior and posterior draws.
 #'
 #'   For posterior evaluation of the original data, retained JAGS imputations
-#'   supply missing GARMA histories. In models with group-level effects, this
-#'   currently requires all such effects (`group_effects = TRUE`).
+#'   supply missing GARMA histories before later observed responses. In models with group-level effects, this
+#'   currently requires all such effects (`group_effects = TRUE`). Later missing responses are generated
+#'   from their history (forecasts) with `arma = TRUE`, also in `newdata`.
 #' @param ndraws Integer or `NULL`. Number of draws to select at random.
 #'   `NULL` uses all draws.
 #' @param draws_format One of "tidy" or "matrix". Controls the output format when `summary == FALSE`.
@@ -366,8 +375,8 @@ get_value_col = function(type, dpar = "epred", scale = "response") {
 #'
 #'     For `predict()` with built-in families, these are the exact moments and quantiles of the
 #'     posterior predictive distribution given the evaluated draws (the mixture over draws), so they do not
-#'     vary with the seed. Two exceptions: `ndraws` selects draws at random, and `arma = "replicate"`
-#'     conditions on randomly generated response histories, i.e., a Monte Carlo approximation.
+#'     vary with the seed. Two exceptions: `ndraws` selects draws at random, and AR/MA forecasts and
+#'     `arma = "replicate"` condition on randomly generated response histories, i.e., a Monte Carlo approximation.
 #'
 #'     With `prior = TRUE`, these are the analogous prior summaries. mcp's own
 #'     columns are dot-prefixed to avoid collisions with data columns.
@@ -421,7 +430,6 @@ get_value_col = function(type, dpar = "epred", scale = "response") {
 #' # Work with missing responses
 #' missing_fit = mcp_example("missing", plot = FALSE)
 #' imputed(missing_fit)  # Impute missing y
-#' fitted(missing_fit) |> dplyr::filter(is.na(y))  # Expected responses at those rows
 #'}
 #' @name execute-mcp-model
 NULL
@@ -431,7 +439,7 @@ NULL
 #'
 #' Get posterior draws of the missing responses in `fit$data`. Use `complete = TRUE`
 #' to include the observed responses in each draw.
-#' For predictions of fresh responses, including at the missing rows, use [predict()]. See the
+#' In AR/MA models, imputations use the observed responses on both sides of a gap, unlike [predict()]. See the
 #' [missing data article](https://lindeloev.github.io/mcp/articles/missing.html)
 #' for plotting imputations and completing your original data.
 #'
@@ -638,8 +646,8 @@ fitted.mcpfit = function(
 #' @details For AR/MA models, `posterior_predict()` conditions on the observed
 #'   response history, just like `predict()`. Use `arma = "replicate"` in either
 #'   method to generate fresh response histories recursively. Missing responses
-#'   in the original data are filled with retained imputations only to supply
-#'   histories. With `arma = TRUE`, `posterior_predict()` draws from the response
+#'   before later observed responses in the original data are filled with retained imputations only to supply
+#'   histories, and later missing responses are forecasts. With `arma = TRUE`, `posterior_predict()` draws from the response
 #'   distributions whose means `posterior_epred()` returns, including at missing
 #'   rows. These methods require posterior draws. For prior prediction, use
 #'   `predict()` with `prior = TRUE`; `arma` selects the same behavior.

@@ -116,7 +116,8 @@ get_model_data = function(fit, newdata) {
 #' @inheritParams evaluate_formula
 #' @param fit An `mcpfit` object.
 #' @param y The response, one value per row or a rows x draws matrix. AR/MA terms are
-#'   conditional on it. `NULL` generates fresh AR/MA series when `type = "predict"`.
+#'   conditional on it. Missing responses are generated from their history, and `NULL`
+#'   generates fresh AR/MA series when `type = "predict"`.
 #' @param type One of `"predict"`, `"fitted"`, or `"loglik"`.
 #' @param rate,dpar,arma,scale See `pp_eval()`. `arma` is logical.
 #' @return A list with `value`, a rows x draws matrix of the requested `type`, and `dpars`,
@@ -143,8 +144,8 @@ evaluate_model = function(fit, data, pars, ndraws, y = NULL, type = "predict",
     return(list(value = value, dpars = dpars))
   }
 
-  # AR/MA terms act on the link scale, conditional on `y` or generating fresh series
-  generated = NULL
+  # AR/MA terms act on the link scale, conditional on `y` or generating its missing values
+  garma = NULL
   if (arma && is_arma(fit)) {
     if (is.null(y) && type != "predict")
       stop("The response is required to evaluate GARMA terms.")
@@ -155,17 +156,19 @@ evaluate_model = function(fit, data, pars, ndraws, y = NULL, type = "predict",
     )
     links$mu = garma$link_mu
     dpars$mu = family$linkinv(garma$link_mu)
-    if (is.null(y))
-      generated = garma$y
   }
 
   value = switch(type,
     fitted = if (scale == "linear") links$mu else if (dpar == "mu") dpars$mu else family_r(family, "epred")(dpars, data$response, rate = rate),
     loglik = (if (is.null(data$response$weights)) 1 else data$response$weights) * family_r(family, "log_lik")(y, dpars, data$response),
-    predict = if (is.null(generated)) {
+    predict = if (!any(garma$generated)) {
       family_r(family, "simulate")(length(dpars$mu), dpars, data$response, rate = rate)
     } else {
-      family$response$observed(generated, data$response, rate)
+      # Generated responses are the predictions, so later rows use the same history
+      generated = matrix(family$response$observed(garma$y, data$response, rate), nrow(garma$y))
+      if (!all(garma$generated))
+        generated[!garma$generated, ] = matrix(family_r(family, "simulate")(length(dpars$mu), dpars, data$response, rate = rate), nrow(generated))[!garma$generated, ]
+      generated
     }
   )
   list(value = matrix(value, nrow(links$mu), ndraws), dpars = dpars)
