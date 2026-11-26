@@ -21,7 +21,10 @@ set.seed(42)
 
 `mcp` ships with the [families listed here](../articles/families.html), including gaussian, binomial, Poisson, etc. These are built using `mcpfamily()`. This article shows how you can use `mcpfamily()` to build your own response families so they work with the full `mcp` machinery for inference, plots and predictions, hypothesis testing, etc.
 
-We start with a minimal `mcpfamily()`. Then show how specifying more parts of the `mcpfamily` enables using more `mcp` functionality.
+We start with a minimal `mcpfamily()`. Then show how specifying more parts of the `mcpfamily` enables using more `mcp` functionality. In the end, we will have covered:
+* change-point student-t for robust regression (custom distributional parameter)
+* change-point meta-analysis (custom auxiliary response column)
+* change-point survival (custom likelihood)
 
 ::: warning
 `mcpfamily()` is currently experimental, so its arguments may change in future releases.
@@ -197,79 +200,7 @@ Here is what each `family$r` function enables:
 </div>
 
 
-# Custom likelihood and weights: Gumbel with change point
-
-For distributions that JAGS does not have, pass the negative log-density of the response as a string to `context$zeros_trick()`. This uses the "zeros trick": an observed 0 from a Poisson distribution with mean $\phi$ has log-likelihood $-\phi$, so setting $\phi$ to the negative log-density adds the log-density to the model. 
-
-For example, the right-skewed Gumbel distribution has the negative log-density $\log\sigma + z + e^{-z}$ where $z = (y - \mu) / \sigma$:
-
-```{r}
-gumbel = mcpfamily(
-  family = "gumbel",
-  links = c(mu = "identity", sigma = "log"),
-  lower = c(sigma = 0),  # Only applies for non-included dpars. See tip-box for t-example.
-
-  # JAGS code
-  jags = list(likelihood = function(context) {
-    z = context$local("z")  # Define intermediate node
-    c(
-      paste0(z, " = (", context$y, " - ", context$dpar("mu"), ") / ", context$dpar("sigma")),
-      context$zeros_trick(paste0("log(", context$dpar("sigma"), ") + ", z, " + exp(-", z, ") + 100"))
-    )
-  }),
-
-  # R functions for post-processing
-  r = list(
-    log_lik = function(y, dpars, data) {
-      z = (y - dpars$mu) / dpars$sigma
-      -(log(dpars$sigma) + z + exp(-z))  # Log-density (the negative of the zeros-trick term above)
-    },
-    epred = function(dpars, data, rate = FALSE) dpars$mu - digamma(1) * dpars$sigma,
-    simulate = function(n, dpars, data, rate = FALSE) dpars$mu - dpars$sigma * log(rexp(n)),
-    variance = function(dpars, data, rate = FALSE) pi^2 / 6 * dpars$sigma^2
-  )
-)
-```
-
-`context$local("z")` names a node for the intermediate value, and the likelihood returns one string per line. The resulting JAGS code is (`response_observed_` is 0 when sampling the prior):
-
-```r
-z_[i_] = (y[i_] - mu_[i_]) / sigma_[i_]
-likelihood_phi_[i_] = response_observed_[i_] * w[i_] * (log(sigma_[i_]) + z_[i_] + exp(-z_[i_]) + 100)
-likelihood_zero_[i_] ~ dpois(likelihood_phi_[i_])
-```
-
-$\phi$ must be non-negative, so we add a constant (100). This multiplies the likelihood by a constant, so the posterior is unchanged. Because the response is now data rather than a node in JAGS, missing responses are not supported. 
-
-`context$zeros_trick()` also applies weights, so this family supports `y | weights(w)`. `mcp` applies the weights to `r$log_lik` too. Without the zeros trick, a family supports weights only if `jags$likelihood` uses `context$aux("weights", "1")`, which returns `"1"` when the model has no weights. Let's down-weight every other observation:
-
-```{r}
-# Change point model
-model_gumbel = list(
-  y | weights(w) ~ 1,  # Plateau
-  ~ 0 + x              # Joined slope
-)
-
-# Simulate Gumbel data with weights
-data_gumbel = data.frame(x = 1:50, w = runif(50, 0.1, 1))
-data_gumbel$y = ifelse(
-  data_gumbel$x < 30, # cp_1 = 30
-  yes = 10, # Intercept_1 = 10
-  no = 10 + 0.5 * (data_gumbel$x - 25)) - 2 * log(rexp(50)  # x_2 = 0.5; sigma = 2
-)
-
-# Fit it
-fit_gumbel = mcp(model_gumbel, data = data_gumbel, family = gumbel, prior = prior_t[c("Intercept_1", "x_2", "sigma_1")])
-summary(fit_gumbel)
-```
-
-The plot scales the area of the data points by their weights:
-
-```{r}
-plot(fit_gumbel, interval = "fitted")
-```
-
-# Auxiliary response columns: meta-regression with change point
+# Meta-regression with change point - demo of auxiliary response columns
 
 A random-effects meta-analysis pools effect sizes $y_i$ with known standard errors $s_i$ from many studies. The true effects vary between studies with SD $\tau$, so $y_i \sim N(\mu_i, \sqrt{\tau^2 + s_i^2})$. This is `y | se(s, sigma = TRUE)` in [`brms`](https://paulbuerkner.com/brms/reference/addition-terms.html).
 The family adds the `se()` column and the `tau` dpar, and reuses the `mu` priors of the Student-t family:
@@ -353,6 +284,105 @@ gg + ggplot2::scale_size_area(max_size = 4)
 Add `tau(1)` to the second segment to let the between-study heterogeneity change too. For a fixed-effect meta-analysis, fix it to (almost) zero: `prior = list(tau_1 = 1e-6)`.
 
 See `?mcpfamily` for more options, e.g., `response = list(is_discrete = TRUE)` for integer-valued responses.
+
+
+# Survival with change point - demo of custom likelihood
+
+::: warning
+**OBS:** Please think critically about the example below. I am still learning survival analysis and used AI to generate this example initially. I have worked through it to the best of my abilities, but the risk of errors is higher than for other parts of this documentation.
+*- Jonas Lindeløv (mcp developer)*
+:::
+
+Consider a study that enrolls 120 patients aged 20-80 years and follows them for up to 15 years. `age` is the age at enrollment and `eventtime` is the number of years from enrollment until the event (e.g., death). The clock starts at enrollment, so `age` is a fixed covariate for each patient. Patients without an event within the 15 years are right-censored: we only know that their event happens after 15 years. The mean survival time is constant for patients enrolled before age 50 and then declines with age.
+
+The mcp model is:
+
+```{r}
+model_surv = list(
+  eventtime | cens(censored) ~ 1,  # Plateau
+  ~ 0 + age                        # Joined slope (log scale)
+)
+prior_surv = list(Intercept_1 = "dnorm(0, 3)", age_2 = "dnorm(0, 0.2)", shape_1 = "dgamma(2, 1)")
+```
+
+Let's simulate the data for this model:
+
+```{r}
+surv = data.frame(age = runif(120, 20, 80))
+mean_time = exp(ifelse(surv$age < 50, 2.8, 2.8 - 0.06 * (surv$age - 50)))  # Intercept_1 = 2.8, age_2 = -0.06, cp_1 = 50 (log scale)
+time = rweibull(120, shape = 2, scale = mean_time / gamma(1 + 1 / 2))  # shape = 2
+surv$censored = as.integer(time > 15)  # 1 = right-censored, 0 = event
+surv$eventtime = pmin(time, 15)  # Years until event or end of follow-up
+```
+
+Here is a Weibull family where `mu` is the mean survival time, as in `brms::weibull()`. An event at time $t$ contributes the log-density $\log f(t)$ and a censored observation contributes the log-survival $\log S(t) = -(t/s)^k$, where $s$ is the scale and $k$ the shape:
+
+```{r}
+weibull = mcpfamily(
+  family = "weibull",
+  links = c(mu = "log", shape = "log"),
+  lower = c(shape = 0),  # See tip-box for t-example
+
+  # JAGS code: -log S(t) for all observations, minus log hazard for events
+  jags = list(likelihood = function(context) {
+    t = context$y
+    k = context$dpar("shape")
+    s = context$local("scale")
+    c(
+      paste0(s, " = ", context$dpar("mu"), " / exp(loggam(1 + 1 / ", k, "))"),
+      context$zeros_trick(paste0("(", t, " / ", s, ")^", k, " - (1 - ", context$aux("cens"), ") * (log(", k, ") + (", k, " - 1) * log(", t, ") - ", k, " * log(", s, ")) + 100"))
+    )
+  }),
+
+  # R functions for post-processing
+  r = list(
+    log_lik = function(y, dpars, data) {
+      scale = dpars$mu / gamma(1 + 1 / dpars$shape)
+      data$cens * pweibull(y, dpars$shape, scale, lower.tail = FALSE, log.p = TRUE) + (1 - data$cens) * dweibull(y, dpars$shape, scale, log = TRUE)
+    },
+    epred = function(dpars, data, rate = FALSE) dpars$mu,
+    simulate = function(n, dpars, data, rate = FALSE) rweibull(n, dpars$shape, dpars$mu / gamma(1 + 1 / dpars$shape))
+  ),
+  response = list(
+    auxiliary = list(cens = list(required = TRUE, operations = "log_lik"))
+  )
+)
+```
+
+Like in `brms`, `cens()` takes 1 for right-censored and 0 for observed events. Note that the `status` column of `survival::Surv()` is the reverse: 1 is an event.
+
+JAGS has no censored Weibull likelihood, so we pass the negative log-likelihood of each observation as a string to `context$zeros_trick()`. This uses the "zeros trick": an observed 0 from a Poisson distribution with mean $\phi$ has log-likelihood $-\phi$, so setting $\phi$ to the negative log-likelihood adds the log-likelihood to the model. $\phi$ must be non-negative, so we add a constant (100). This multiplies the likelihood by a constant, so the posterior is unchanged. `context$local("scale")` names a node for an intermediate value, and the likelihood returns one string per line. The resulting JAGS code is (`response_observed_` is 0 when sampling the prior):
+
+```r
+scale_[i_] = mu_[i_] / exp(loggam(1 + 1 / shape_[i_]))
+likelihood_phi_[i_] = response_observed_[i_] * ((eventtime[i_] / scale_[i_])^shape_[i_] - (1 - censored[i_]) * (log(shape_[i_]) + (shape_[i_] - 1) * log(eventtime[i_]) - shape_[i_] * log(scale_[i_])) + 100)
+likelihood_zero_[i_] ~ dpois(likelihood_phi_[i_])
+```
+
+Because the response is now data rather than a node in JAGS, missing responses are not supported.
+
+`context$zeros_trick()` also applies weights, so this family supports `eventtime | cens(censored) + weights(w)`. `mcp` applies the weights to `r$log_lik` too. Without the zeros trick, a family supports weights only if `jags$likelihood` uses `context$aux("weights", "1")`, which returns `"1"` when the model has no weights. Weights raise the likelihood of each observation to the power of its weight. This is exact for frequency weights, e.g., one row per unique combination of `age` and `eventtime` with a count, but not for sampling weights.
+
+```{r}
+fit_surv = mcp(model_surv, data = surv, family = weibull, prior = prior_surv)
+summary(fit_surv)
+```
+
+Like a Cox model, the Weibull model has proportional hazards. A coefficient $\beta$ on the log mean survival time corresponds to the hazard ratio $\exp(-k\beta)$, where $k$ is `shape`. For example, the simulated `age_2 = -0.06` and `shape = 2` give a hazard ratio of $\exp(0.12) \approx 1.13$ per year of age after the change point, i.e., the hazard increases by 13% per year.
+
+The fitted mean survival time can lie above the censored observations (triangles) at 15, because their events happen later:
+
+```{r}
+gg = plot(fit_surv, interval = "fitted")
+gg$layers[[1]]$mapping = ggplot2::aes(shape = factor(censored))  # The first layer is the data points
+gg
+```
+
+The change point is in the covariate (`age`), not in time. `r$simulate` returns uncensored event times, so `predict()` and `pp_check()` show what would be observed without censoring. As in `brms`, use a Kaplan-Meier posterior predictive check to compare these with the censored data. `status_y` is 1 for events:
+
+```{r, eval = requireNamespace("ggfortify", quietly = TRUE)}
+pp_check(fit_surv, type = "km_overlay", status_y = 1 - surv$censored)
+```
 
 
 # Custom JAGS code: Sampling the model directly in JAGS
