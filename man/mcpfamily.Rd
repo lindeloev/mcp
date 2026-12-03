@@ -38,7 +38,7 @@ Priors on constant dpars (e.g., \code{sigma_1}) are truncated to it.}
 Returns \code{default} if the model does not include it.
 \item \code{local(name)}: A node for intermediate values, e.g., \code{context$local("prob")} returns \code{"prob_[i_]"}.
 \item \code{zeros_trick(neg_log_density)}: For likelihoods that JAGS does not have. Takes the negative log-density of \code{y}
-as a string. Add a constant to keep it non-negative. Applies weights but does not support missing responses. See the \href{https://lindeloev.github.io/mcp/articles/custom_families.html#likelihoods-that-jags-does-not-have}{Gumbel example}.
+as a string. Add a constant to keep it non-negative. Applies weights but does not support missing responses. See the \href{https://lindeloev.github.io/mcp/articles/custom_families.html#custom-likelihood-survival-with-change-point}{survival example}.
 }
 \item \code{glm_module}: When to load the JAGS glm module: \code{"never"} (default), \code{"group_effects"}, or \code{"always"}.
 }}

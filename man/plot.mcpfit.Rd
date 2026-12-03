@@ -101,8 +101,9 @@ the observed responses. Only for predictions: \code{predict()}, \code{posterior_
 }
 
 For posterior evaluation of the original data, retained JAGS imputations
-supply missing GARMA histories. In models with group-level effects, this
-currently requires all such effects (\code{group_effects = TRUE}).}
+supply missing GARMA histories before later observed responses. In models with group-level effects, this
+currently requires all such effects (\code{group_effects = TRUE}). Later missing responses are generated
+from their history (forecasts) with \code{arma = TRUE}, also in \code{newdata}.}
 
 \item{ndraws}{Integer or \code{NULL}. Number of draws to select at random.
 \code{NULL} uses all draws.}

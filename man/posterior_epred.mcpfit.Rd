@@ -65,7 +65,8 @@ to predict without group-level effects, e.g., for new groups.
 \item For models with \code{ar()} or \code{ma()}: \code{fitted()}, \code{residuals()}, \code{log_lik()},
 and \code{predict()} condition on the response history by default,
 so \code{newdata} must include the response. For \code{fitted()}, \code{predict()}, and
-\code{residuals()}, missing response histories are supported only in the original
+\code{residuals()}, missing responses after the last observed response in a
+series are forecasts, generated recursively from their history. Earlier gaps are supported only in the original
 fitted data, using retained posterior imputations as histories. Predictions
 are fresh response draws, including at missing rows. With \code{arma = "replicate"},
 \code{predict()} and \code{\link[rstantools:posterior_predict]{posterior_predict()}} generate
@@ -106,8 +107,9 @@ the observed responses. Only for predictions: \code{predict()}, \code{posterior_
 }
 
 For posterior evaluation of the original data, retained JAGS imputations
-supply missing GARMA histories. In models with group-level effects, this
-currently requires all such effects (\code{group_effects = TRUE}).}
+supply missing GARMA histories before later observed responses. In models with group-level effects, this
+currently requires all such effects (\code{group_effects = TRUE}). Later missing responses are generated
+from their history (forecasts) with \code{arma = TRUE}, also in \code{newdata}.}
 
 \item{transform}{For \code{posterior_linpred()}, return the inverse-linked
 parameter on the response scale instead of the linear predictor. For
@@ -128,8 +130,8 @@ mcp exports these generics, so they work without \code{{rstantools}}. If \code{{
 For AR/MA models, \code{posterior_predict()} conditions on the observed
 response history, just like \code{predict()}. Use \code{arma = "replicate"} in either
 method to generate fresh response histories recursively. Missing responses
-in the original data are filled with retained imputations only to supply
-histories. With \code{arma = TRUE}, \code{posterior_predict()} draws from the response
+before later observed responses in the original data are filled with retained imputations only to supply
+histories, and later missing responses are forecasts. With \code{arma = TRUE}, \code{posterior_predict()} draws from the response
 distributions whose means \code{posterior_epred()} returns, including at missing
 rows. These methods require posterior draws. For prior prediction, use
 \code{predict()} with \code{prior = TRUE}; \code{arma} selects the same behavior.

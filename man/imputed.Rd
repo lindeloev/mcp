@@ -47,7 +47,7 @@ Matrix columns are named by \code{.row}. \code{.draw} matches the draw in \code{
 \description{
 Get posterior draws of the missing responses in \code{fit$data}. Use \code{complete = TRUE}
 to include the observed responses in each draw.
-For predictions of fresh responses, including at the missing rows, use \code{\link[=predict]{predict()}}. See the
+In AR/MA models, imputations use the observed responses on both sides of a gap, unlike \code{\link[=predict]{predict()}}. See the
 \href{https://lindeloev.github.io/mcp/articles/missing.html}{missing data article}
 for plotting imputations and completing your original data.
 }

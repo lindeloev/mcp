@@ -37,7 +37,8 @@ to predict without group-level effects, e.g., for new groups.
 \item For models with \code{ar()} or \code{ma()}: \code{fitted()}, \code{residuals()}, \code{log_lik()},
 and \code{predict()} condition on the response history by default,
 so \code{newdata} must include the response. For \code{fitted()}, \code{predict()}, and
-\code{residuals()}, missing response histories are supported only in the original
+\code{residuals()}, missing responses after the last observed response in a
+series are forecasts, generated recursively from their history. Earlier gaps are supported only in the original
 fitted data, using retained posterior imputations as histories. Predictions
 are fresh response draws, including at missing rows. With \code{arma = "replicate"},
 \code{predict()} and \code{\link[rstantools:posterior_predict]{posterior_predict()}} generate
@@ -74,8 +75,9 @@ the observed responses. Only for predictions: \code{predict()}, \code{posterior_
 }
 
 For posterior evaluation of the original data, retained JAGS imputations
-supply missing GARMA histories. In models with group-level effects, this
-currently requires all such effects (\code{group_effects = TRUE}).}
+supply missing GARMA histories before later observed responses. In models with group-level effects, this
+currently requires all such effects (\code{group_effects = TRUE}). Later missing responses are generated
+from their history (forecasts) with \code{arma = TRUE}, also in \code{newdata}.}
 
 \item{ndraws}{Integer or \code{NULL}. Number of draws to select at random.
 \code{NULL} uses all draws.}
