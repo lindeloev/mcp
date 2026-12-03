@@ -25,6 +25,7 @@ We start with a minimal `mcpfamily()`. Then show how specifying more parts of th
 * change-point student-t for robust regression (custom distributional parameter)
 * change-point meta-analysis (custom auxiliary response column)
 * change-point survival (custom likelihood)
+* change-point censored regression (modifying a built-in family)
 
 ::: warning
 `mcpfamily()` is currently experimental, so its arguments may change in future releases.
@@ -34,7 +35,7 @@ We start with a minimal `mcpfamily()`. Then show how specifying more parts of th
 
 We will make a Student-t family for robust regression. It has three dpars: the location `mu`, the scale `sigma`, and the degrees of freedom `nu`, where small `nu` gives heavy tails. 
 
-## The minimal family
+## The minimal t family
 
 A family needs only what is required to fit the model:
 
@@ -99,7 +100,7 @@ Voilà, we have just fitted a t-regression with change points. We can now verify
 prior_summary(fit_t)
 ```
 
-## The complete family
+## The complete t family
 
 Methods that need additional R functions raise an error if they are missing. For example, `fitted()` needs the expected response (`r$epred`) and `predict()` needs random draws (`r$simulate`). Let's add these, so we have the complete family:
 
@@ -152,7 +153,7 @@ The prior for constant `nu` follows [`brms`](https://paulbuerkner.com/brms/refer
 `garma` adds support for `ar(...)` and `ma(...)`. Its two functions are matching response transformations in R and JAGS for the GARMA recurrence, before applying the link function. Here, the identity.
 
 ::: tip
-**Tip:** The default priors for `mu` and `sigma` above are almost identical to those for the Gaussian family. To reuse the Gaussian defaults exactly, start with `default_prior = family(demo_fit)$default_prior` and add a row for the `nu` prior. The [meta-regression example](#auxiliary-response-columns-a-meta-regression-example) below reuses priors this way. The [default priors](../articles/default_priors.html) of the built-in families are good starting points when building custom families.
+**Tip:** The default priors for `mu` and `sigma` above are almost identical to those for the Gaussian family. To reuse the Gaussian defaults exactly, start with `default_prior = as_mcpfamily(gaussian())$default_prior` and add a row for the `nu` prior. The [meta-regression example](#auxiliary-response-columns-a-meta-regression-example) below reuses priors this way. The [default priors](../articles/default_priors.html) of the built-in families are good starting points when building custom families.
 :::
 
 You can define default priors for each combination of `dpar`, `par_type`, and `condition`: intercepts (`"Intercept"`), coefficients of categorical predictors (`"dummy"`), and other coefficients (`"slope"`), as listed by `mcp_pars(fit)`. `condition` selects priors for dpars not explicitly included (`"not_included"`) or explicitly included (`"included"`) in any formula, e.g., `sigma_1` vs. `sigma_Intercept_1` in `sigma(1)`. Priors use the syntax of `mcp(..., prior)`, where `.y` is the response and `predictor_scale()` is the SD of the predictor of each coefficient.
@@ -200,7 +201,7 @@ Here is what each `family$r` function enables:
 </div>
 
 
-# Meta-regression with change point - demo of auxiliary response columns
+# Meta-regression with change point - family with auxiliary response columns
 
 A random-effects meta-analysis pools effect sizes $y_i$ with known standard errors $s_i$ from many studies. The true effects vary between studies with SD $\tau$, so $y_i \sim N(\mu_i, \sqrt{\tau^2 + s_i^2})$. This is `y | se(s, sigma = TRUE)` in [`brms`](https://paulbuerkner.com/brms/reference/addition-terms.html).
 The family adds the `se()` column and the `tau` dpar, and reuses the `mu` priors of the Student-t family:
@@ -238,7 +239,7 @@ meta = mcpfamily(
  Notes on specific settings:
 
 - **Auxiliary response columns**: Built-in families use `trials()` and `weights()`. `response$auxiliary` adds `se()`, available as `context$aux("se")` in JAGS and `data$se` in R. `operations` lists the R functions that need the column: `"epred"`, `"log_lik"`, `"simulate"`, and/or `"garma"`.
-- **Copying from other mcpfamily**: Parts of other families can be reused, e.g., `student$default_prior` or `student$r`.
+- **Copying from other mcpfamily**: Parts of other families can be reused, e.g., `student$default_prior` or `student$r`. To change just a few parts of a family, use `update()` as in the [censored regression example](#censored-regression-with-change-point---modifying-a-family) below.
 - **Initial values**: `glm_family` lets `mcp` find initial change points by fitting the `mu` model with `glm.fit()`. It is not used for models with weights or AR/MA terms. Otherwise, initial change points are equally spaced.
 
 
@@ -286,7 +287,7 @@ Add `tau(1)` to the second segment to let the between-study heterogeneity change
 See `?mcpfamily` for more options, e.g., `response = list(is_discrete = TRUE)` for integer-valued responses.
 
 
-# Survival with change point - demo of custom likelihood
+# Survival with change point - family with custom likelihood
 
 ::: warning
 **OBS:** Please think critically about the example below. I am still learning survival analysis and used AI to generate this example initially. I have worked through it to the best of my abilities, but the risk of errors is higher than for other parts of this documentation.
@@ -382,6 +383,77 @@ The change point is in the covariate (`age`), not in time. `r$simulate` returns 
 
 ```{r, eval = requireNamespace("ggfortify", quietly = TRUE)}
 pp_check(fit_surv, type = "km_overlay", status_y = 1 - surv$censored)
+```
+
+
+# Censored regression with change point - modifying a family
+
+In this example, we update an existing `mcpfamily`. Updating is simpler than full specification and signals the similarity between the families.
+
+Example: Measurements below a limit of detection (LOD) are often reported as the LOD itself. E.g., if you measure the altitude of a bird and the altimeter report altitude = 0 when the bird is below the ocean's surface level. A censored Gaussian ("Tobit") model uses that the true value is somewhere below the LOD.
+
+Let's simulate data where values below the LOD are censored:
+
+```{r}
+bird = data.frame(time = 1:80)
+latent = with(bird, ifelse(
+  time < 20, 10,  # Intercept_1 = 10: Flying
+  ifelse(time < 40, 10 - (time - 20),  # time_2 = -1, cp_1 = 20: Diving
+  ifelse(time < 60, -10 + (time - 40),  # time_3 = 1, cp_2 = 40: Ascending
+  10)))  # cp_3 = 60: Flying again
+) + rnorm(80, 0, 1)  # sigma = 1
+bird$underwater = as.integer(latent < 0)  # 1 = below LOD (censored)
+bird$altitude = pmax(latent, 0)  # Reported altitude in meters
+```
+
+The censored Gaussian is identical to `gaussian()`, except for the likelihood of censored observations. These contribute the probability of being below the LOD, $\log \Phi((y - \mu) / \sigma)$. So we take the `mcpfamily` of `gaussian()` using `as_mcpfamily()` and change only what differs using `update()`:
+
+```{r}
+tobit = update(
+  as_mcpfamily(gaussian()),
+  family = "tobit",
+
+  # JAGS code: zeros trick with the negative log-likelihood. Add 100 to keep it positive.
+  jags = list(likelihood = function(context) {
+    norm_args = paste0(context$y, ", ", context$dpar("mu"), ", 1 / ", context$dpar("sigma"), "^2")
+    context$zeros_trick(paste0("-", context$aux("cens"), " * log(pnorm(", norm_args, ")) - (1 - ", context$aux("cens"), ") * logdensity.norm(", norm_args, ") + 100"))
+  }),
+
+  # The same log-likelihood in R
+  r = list(log_lik = function(y, dpars, data) {
+    data$cens * pnorm(y, dpars$mu, dpars$sigma, log.p = TRUE) + (1 - data$cens) * dnorm(y, dpars$mu, dpars$sigma, log = TRUE)
+  }),
+  response = list(auxiliary = list(cens = list(required = TRUE, operations = "log_lik"))),
+  garma = NULL  # Remove AR/MA support
+)
+```
+
+`update()` merges the elements of `jags`, `r`, and `response` into those of `gaussian()`, so only `jags$likelihood` and `r$log_lik` are replaced and `cens()` is added. Everything else is inherited: links, default priors, and the remaining R functions. These describe the uncensored values, so `fitted()` and `predict()` show the altitudes as if there were no LOD. We remove AR/MA support with `garma = NULL`, because the Gaussian AR/MA recurrence uses the censored values as if they were exact.
+
+```{r}
+model_tobit = list(
+  altitude | cens(underwater) ~ 1,  # Plateau
+  ~ 0 + time,                     # Joined slope (diving)
+  ~ 0 + time,                     # Joined slope (ascending)
+  ~ 0                               # Joined plateau
+)
+fit_tobit = mcp(model_tobit, data = bird, family = tobit)
+summary(fit_tobit)
+```
+
+The estimates are close to the simulated values. For comparison, a Gaussian model treats the censored altitudes as exact, so it underestimates how deep the bird dives and how fast it moves. The blue circles are the true altitudes of the underwater observations, which the model has not seen:
+
+```{r, fig.height = 6}
+fit_gauss = mcp(list(altitude ~ 1, ~ 0 + time, ~ 0 + time, ~ 0), data = bird)
+
+# True altitudes of the underwater observations
+underwater = data.frame(time = bird$time, altitude = latent)[bird$underwater == 1, ]
+gg_underwater = ggplot2::geom_point(ggplot2::aes(time, altitude), data = underwater, color = "blue", shape = 1, inherit.aes = FALSE)
+
+library(patchwork)
+gg_tobit = plot(fit_tobit, interval = "fitted") + gg_underwater + ggplot2::labs(title = "Censored Gaussian (Tobit)")
+gg_gauss = plot(fit_gauss, interval = "fitted") + gg_underwater + ggplot2::labs(title = "Gaussian")
+gg_tobit / gg_gauss & ggplot2::coord_cartesian(ylim = range(latent))  # Same y-axis
 ```
 
 
