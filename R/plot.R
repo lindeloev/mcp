@@ -255,17 +255,16 @@ get_plot = function(x,
 
     # The scale of the actual plot (or something close enough)
     # This is faster than limits_y = ggplot2::ggplot_build(gg)$layout$panel_params[[1]]$y.range
-    if (dpar == "epred" && geom_data != FALSE) {
-      limits_y = range(fit$data[[data_columns$response]], finite = TRUE)
-    } else if (show_predict) {
-      limits_y = range(predict_data$.prediction)
-    } else if (show_fitted) {
-      limits_y = range(dplyr::pull(fitted_data, y_col))
-    } else if (y_col %in% names(eval_lines)) {
-      limits_y = range(dplyr::pull(eval_lines, y_col))
-    } else {
+    # Include everything shown, so that coord_cartesian() below does not cut off lines or intervals beyond the data.
+    shown_y = c(
+      if (dpar == "epred" && geom_data != FALSE) fit$data[[data_columns$response]],
+      eval_lines[[y_col]],
+      fitted_data[[y_col]],
+      predict_data$.prediction
+    )
+    if (!any(is.finite(shown_y)))
       stop_github("Failed to draw change point density for this plot.")
-    }
+    limits_y = range(shown_y, finite = TRUE)
 
     gg = gg + geom_cp_density(fit, facet_by, prior, limits_y, use_color) +
       ggplot2::coord_cartesian(

@@ -29,6 +29,11 @@
 - Summaries from `fitted()`, `predict()`, `residuals()`, and `log_lik()` now include `.row`, the row number in the evaluated data.
 
 
+## Bug fixes
+
+- `plot()` no longer cuts off fitted lines and intervals below the lowest data point.
+
+
 # mcp 0.4.0
 
 ## Major new features
