@@ -23,7 +23,7 @@
 
 - `plot(fit, newdata = ...)` evaluates the curves at the rows of `newdata` (e.g., `newdata = fit$data`) instead of holding continuous predictors at their mean.
 
-- `mcp_example("negbinomial")` shows a change in an event rate with varying exposure via `offset()`, e.g., adverse events per patient-week.
+- `mcp_example("offset")` shows a change in an event rate with varying exposure via `offset()`, e.g., adverse events per patient-week.
 
 - `mcp_pars()` gains a `par_type` column (`"Intercept"`, `"dummy"`, or `"slope"`), which selects the default prior of each parameter.
 

@@ -1,5 +1,5 @@
 test_that("mcp examples simulate values near their default priors", {
-  examples = c("ar", "binomial", "demo", "group_cp", "group_mu", "intercepts", "missing", "multiple", "negbinomial", "void", "sigma")
+  examples = c("ar", "binomial", "demo", "group_cp", "group_mu", "intercepts", "missing", "multiple", "offset", "void", "sigma")
   for (name in examples) {
     fit = suppressMessages(mcp_example(name, sample = FALSE, plot = FALSE))
     simulated = attr(fit$data[[mcp_columns(fit)$response]], "simulated")

@@ -115,21 +115,30 @@ model = list(
   ~ 0 + offset(log(patient_weeks))                 # At cp_1: Joined plateau (constant rate)
 )
 
-fit_rate = mcp(model, data = data, family = negbinomial())  # implicit link = "log"
+fit_offset = mcp(model, data = data, family = negbinomial())  # implicit link = "log"
 ```
 
-This is the model in `mcp_example("negbinomial")`. It simulates weekly counts of adverse events in a clinical trial, where the rate is high early in treatment and then levels off. Because patients drop out, the exposure (`patient_weeks`) declines over time. See `fit_rate$example_code` for the simulation code.
+This is the model in `mcp_example("offset")`. It simulates weekly counts of adverse events in a clinical trial, where the rate is high early in treatment and then levels off. It uses `negbinomial()` because adverse event counts are often overdispersed, but the same code works with `poisson()`. Because patients drop out, the exposure (`patient_weeks`) declines over time. See `fit_offset$example_code` for the simulation code.
 
-```{r, results='hide', message=FALSE, fig.width=7, fig.height=6}
-fit_rate = mcp_example("negbinomial")
+```{r, results='hide', message=FALSE, fig.width=8, fig.height=4}
+fit_offset = mcp_example("offset")
 ```
 
-The top panel shows the counts. By default, `plot()` holds additional continuous predictors, including the exposure, at their mean. Here, `newdata = fit$data` evaluates the curves and the posterior predictive interval at the observed exposure in each week instead, so they follow the data. The counts keep falling after the change point, but the offset attributes this to the dropout, so the estimated rate is constant. The bottom panel shows this rate per 100 patient-weeks.
+The plot shows the counts. By default, `plot()` holds additional continuous predictors, including the exposure, at their mean. Here, `newdata = fit$data` evaluates the curves and the posterior predictive interval at the observed exposure in each week instead, so they follow the data.
+
+Note that the counts keep falling after the change point, so the plateau is not visible in the counts. The model attributes this decline to the dropout, because the offset scales the expected count by the exposure. To see the rate itself, hold the exposure at a fixed value using `at`. Here, 100 patient-weeks gives the number of events per 100 patient-weeks:
+
+```{r, fig.width=6, fig.height=4}
+plot(fit_offset, at = list(patient_weeks = 100), geom_data = FALSE) +
+  ggplot2::labs(y = "Events per 100 patient-weeks")
+```
+
+`geom_data = FALSE` hides the data points, because they are counts at the observed exposure, not at 100 patient-weeks. The rate is high early in treatment, declines until the change point, and then stays constant. This is the joined plateau in the model.
 
 `fitted()` returns expected counts given each row's exposure. To get expected rates per unit of exposure, set the exposure to 1 in `newdata`, so that the offset is $\log(1) = 0$:
 
 ```{r}
-head(fitted(fit_rate, newdata = transform(fit_rate$data, patient_weeks = 1)))
+head(fitted(fit_offset, newdata = transform(fit_offset$data, patient_weeks = 1)))
 ```
 
 This works the same way for `predict()`, which then returns predicted counts at unit exposure. The `fitted(..., rate = TRUE)` argument does not apply to Poisson or negative-binomial models; it is only for binomial models, where it converts counts to proportions of trials.
