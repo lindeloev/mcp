@@ -42,6 +42,7 @@ get_plot = function(x,
                        arma = TRUE,
                        ndraws = 500,
                        scale = "response",
+                       newdata = NULL,
                        at = NULL) {
   # Just for consistent naming in mcp
   fit = x
@@ -52,14 +53,15 @@ get_plot = function(x,
   check_mcpfit_version(fit)
   checkmate::assert_flag(rate)
   assert_arma(arma, replicate_ok = FALSE)
+  checkmate::assert_data_frame(newdata, null.ok = TRUE)
 
   # Counts scale with auxiliary response columns such as trials(N), so they must be explicit
   epred_aux = names(Filter(function(aux) "epred" %in% aux$operations, fit$family$response$auxiliary))
-  missing_cols = setdiff(unlist(mcp_columns(fit)[epred_aux]), names(at))
+  missing_cols = setdiff(unlist(mcp_columns(fit)[epred_aux]), c(names(at), names(newdata)))
   if (!rate && length(missing_cols) > 0) {
     stop(
       "`plot(..., rate = FALSE)` requires explicit values for ", and_collapse(missing_cols), ". ",
-      "Supply them as `at = list(", missing_cols[1], " = ...)`.",
+      "Supply them as `at = list(", missing_cols[1], " = ...)` or in `newdata`.",
       call. = FALSE
     )
   }
@@ -149,7 +151,12 @@ get_plot = function(x,
   # MAKE NEWDATA AND PREDICT #
   ############################
   needs_arma = uses_garma(fit, arma, "fitted", dpar)
-  newdata = interpolate_newdata(fit, by = plot_by, at = at, arma = needs_arma, prior = prior)
+  if (is.null(newdata)) {
+    newdata = interpolate_newdata(fit, by = plot_by, at = at, arma = needs_arma, prior = prior)
+  } else {
+    newdata = tibble::as_tibble(newdata)
+    newdata[names(at)] = at
+  }
 
   # Evaluate like fitted() and predict(). The response is in newdata for AR/MA models, so drop it.
   local_pp_eval = function(type, summary, ndraws) {
@@ -269,8 +276,8 @@ get_plot = function(x,
     gg = gg + geom_cp_density(fit, facet_by, prior, limits_y, use_color) +
       ggplot2::coord_cartesian(
         ylim = c(limits_y[1], NA),  # Remove density flat line from view
-        # Do not let broad group-specific change-point densities expand the observed x-range.
-        xlim = c(min(fit$data[, data_columns$par_x]), max(fit$data[, data_columns$par_x])),
+        # Do not let broad group-specific change-point densities expand the x-range of the data and curves.
+        xlim = range(fit$data[[data_columns$par_x]], newdata[[data_columns$par_x]], na.rm = TRUE),
         default = TRUE  # Users can replace it without a message
       )
   }
@@ -344,10 +351,14 @@ get_plot = function(x,
 #' @param color_by A character vector naming categorical predictor or grouping columns to color by.
 #'   Multiple columns are combined as an interaction. Curves and quantiles remain separate for grouping columns not mapped to color.
 #'   `"auto"` colors by the categorical predictor if the model has exactly one and it is not in `facet_by`. `NULL` disables color.
+#' @param newdata A `data.frame` or `tibble` with the predictor values to evaluate the curves at,
+#'   e.g., `newdata = fit$data` to use the observed values of continuous predictors/`offset()`
+#'   instead of holding them at their mean. If `NULL` (default), the curves are evaluated on a grid from
+#'   `interpolate_newdata()`.
 #' @param at Named list setting additional continuous predictors to fixed values.
 #'   They default to their observed means. Family-specific response auxiliaries
 #'   can be supplied as explicit scalar design values. Passed to
-#'   `interpolate_newdata()`.
+#'   `interpolate_newdata()`. With `newdata`, the `at` values replace those columns.
 #' @param lines Positive integer or `FALSE`. The number of fitted lines (draws).
 #'   It is the number of joint posterior draws shown for every curve. FALSE or `lines = 0` plots no lines.
 #'   Note that lines always plot fitted values - not predicted.
@@ -382,6 +393,7 @@ get_plot = function(x,
 #'
 #' plot(demo_fit, lines = 0, interval = "fitted")  # 95% central interval without lines
 #' plot(demo_fit, interval = "predict", width = 0.8)  # 80% posterior predictive interval
+#' plot(demo_fit, newdata = demo_fit$data)  # Evaluate at the observed rows
 #' plot_dpar(demo_fit, dpar = "sigma", lines = 100)  # Residual standard deviation on y
 #'
 #' # Show a panel for each group-level effect
@@ -404,6 +416,7 @@ plot.mcpfit = function(x,
                     arma = TRUE,
                     ndraws = 500,
                     scale = "response",
+                    newdata = NULL,
                     at = NULL,
                     q_fit = lifecycle::deprecated(),
                     q_predict = lifecycle::deprecated(),
@@ -434,7 +447,8 @@ plot.mcpfit = function(x,
     dpar = if (is.null(which_y)) "epred" else which_y,
     arma = arma,
     ndraws = ndraws,
-    scale = scale
+    scale = scale,
+    newdata = newdata
   )
 }
 
@@ -454,6 +468,7 @@ plot_dpar = function(x,
                      arma = TRUE,
                      ndraws = 500,
                      scale = "response",
+                     newdata = NULL,
                      at = NULL,
                      ...) {
   rlang::check_dots_empty()
@@ -476,7 +491,8 @@ plot_dpar = function(x,
     dpar = dpar,
     arma = arma,
     ndraws = ndraws,
-    scale = scale
+    scale = scale,
+    newdata = newdata
   )
 }
 

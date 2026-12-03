@@ -130,6 +130,21 @@ test_that("plot() supports exact predictive intervals, deprecates nsamples and q
 })
 
 
+test_that("plot() evaluates curves at the rows in `newdata`", {
+  # Lines are evaluated at the observed x-values only
+  p = plot(demo_fit, newdata = demo_fit$data, lines = 2)
+  expect_setequal(p$layers[[2]]$data$time, demo_fit$data$time)
+
+  # `at` replaces columns in `newdata`
+  p_at = plot_dpar(demo_fit, newdata = demo_fit$data[1:5, ], at = list(time = 50), lines = 2, cp_dens = FALSE)
+  expect_true(all(p_at$layers[[1]]$data$time == 50))
+
+  # The x-axis extends to `newdata` beyond the data, e.g., for forecasts
+  p_future = plot(demo_fit, newdata = data.frame(time = 0:150), lines = 2)
+  expect_equal(ggplot2::ggplot_build(p_future)$layout$panel_params[[1]]$x.range, c(-7.5, 157.5))
+})
+
+
 test_that("GARMA plotting works with categorical predictors", {
   df = data.frame(
     time = 1:20,

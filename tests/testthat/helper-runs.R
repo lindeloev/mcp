@@ -578,6 +578,10 @@ test_pp_eval = function(fit, prior = FALSE) {
     testthat::expect_error(plot(fit, rate = TRUE, prior = prior), "`rate = TRUE` is not supported", fixed = TRUE)
   }
 
+  # plot() at the observed rows, e.g., for varying offset() exposures or trials
+  gg = plot(fit, newdata = fit$data, interval = c("fitted", "predict"), rate = FALSE, prior = prior, lines = 2, ndraws = 10)
+  testthat::expect_s3_class(gg, "ggplot")
+
   # Test the other arguments
   result_more = try(fitted(
     fit,

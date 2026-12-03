@@ -124,7 +124,7 @@ This is the model in `mcp_example("negbinomial")`. It simulates weekly counts of
 fit_rate = mcp_example("negbinomial")
 ```
 
-The top panel shows the counts, with `patient_weeks` held at its mean. The counts keep falling after the change point, but the offset attributes this to the dropout, so the estimated rate is constant. The bottom panel shows the rate per 100 patient-weeks.
+The top panel shows the counts. By default, `plot()` holds additional continuous predictors, including the exposure, at their mean. Here, `newdata = fit$data` evaluates the curves and the posterior predictive interval at the observed exposure in each week instead, so they follow the data. The counts keep falling after the change point, but the offset attributes this to the dropout, so the estimated rate is constant. The bottom panel shows this rate per 100 patient-weeks.
 
 `fitted()` returns expected counts given each row's exposure. To get expected rates per unit of exposure, set the exposure to 1 in `newdata`, so that the offset is $\log(1) = 0$:
 
