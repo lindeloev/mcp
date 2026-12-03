@@ -137,6 +137,26 @@ test_that("mcpfamily() validates its arguments", {
     expect_identical(rebuilt[names(args)], args)
     expect_identical(rebuilt$dpar_specs, family$dpar_specs)
   }
+
+  # update() merges jags, r, and response; replaces other arguments; NULL removes
+  gauss = as_mcpfamily(gaussian())
+  simulate = function(n, dpars, data, rate = FALSE) dpars$mu
+  default_prior = gauss$default_prior[gauss$default_prior$dpar == "mu", ]
+  updated = update(gauss, family = "unit", r = list(simulate = simulate, cdf = NULL, quantile = NULL), default_prior = default_prior, garma = NULL,
+                   response = list(auxiliary = list(se = list(required = TRUE, operations = "log_lik"))))
+  expect_s3_class(updated, "mcpfamily")
+  expect_identical(updated$family, "unit")
+  expect_identical(updated$r$simulate, simulate)
+  expect_identical(updated$r$log_lik, gauss$r$log_lik)
+  expect_identical(names(updated$r), c("epred", "variance", "log_lik", "simulate"))
+  expect_identical(updated$jags, gauss$jags)
+  expect_identical(updated$default_prior, default_prior)
+  expect_null(updated$garma)
+  expect_identical(names(updated$response$auxiliary), c("weights", "se"))
+  expect_identical(updated$dpar_specs, gauss$dpar_specs)
+  expect_identical(update(gauss, links = c(mu = "log", sigma = "log"))$linkfun, log)
+  expect_error(update(gauss, link = "log"), "\\.\\.\\.")
+  expect_error(update(gauss, r = list(log_lik = 1)), "r\\$log_lik")
 })
 
 

@@ -49,8 +49,20 @@ negbinomial = function(link = "log", link_shape = "log") {
 }
 
 
-# Convert a stats family object (e.g., `binomial(link = "identity")`) into an `mcpfamily`.
-# An `mcpfamily`, e.g., from bernoulli() or mcpfamily(), is returned as is.
+#' Convert a Family to an mcpfamily
+#'
+#' `r lifecycle::badge("experimental")`
+#'
+#' Get the [mcpfamily()] that [mcp()] uses for a family, e.g., to inspect it or to build a custom family
+#' from it using [update.mcpfamily()].
+#'
+#' @param x A family supported by [mcp()], e.g., `gaussian()`, `binomial(link = "probit")`, or `poisson()`.
+#'   An `mcpfamily`, e.g., from [negbinomial()] or [mcpfamily()], is returned as is.
+#' @return An `mcpfamily` object.
+#' @export
+#' @examples
+#' gauss = as_mcpfamily(gaussian())
+#' gauss$default_prior  # Default priors of the gaussian family
 as_mcpfamily = function(x) {
   checkmate::assert_true(is_family(x), .var.name = "x")
   if (is_mcpfamily(x))
@@ -230,6 +242,39 @@ mcpfamily = function(family, links, lower = NULL, jags, r = list(), default_prio
   class(out) = c("mcpfamily", "family")
   assert_mcpfamily(out)
   out
+}
+
+
+#' Modify an mcpfamily
+#'
+#' `r lifecycle::badge("experimental")`
+#'
+#' Build a new family from an existing [mcpfamily()] by changing some of its arguments. The family is rebuilt
+#' using `mcpfamily()`, so the result is validated like any other family.
+#'
+#' @param object An `mcpfamily`, e.g., from [as_mcpfamily()], [negbinomial()], or [mcpfamily()].
+#' @param ... Named arguments of [mcpfamily()] to change. Elements of `jags`, `r`, and `response` are merged into
+#'   the existing lists, so `update(object, r = list(simulate = ...))` replaces only `r$simulate`. Use `NULL` to remove
+#'   an element, e.g., `update(object, r = list(cdf = NULL), garma = NULL)`. Other arguments, e.g., `links` and
+#'   `default_prior`, are replaced as a whole.
+#' @return An `mcpfamily` object.
+#' @export
+#' @examples
+#' # A gaussian family with wider default priors on the intercept of mu
+#' gauss = as_mcpfamily(gaussian())
+#' default_prior = gauss$default_prior
+#' is_intercept = default_prior$dpar == "mu" & default_prior$par_type == "Intercept"
+#' default_prior$prior[is_intercept] = "dnorm(mean(.y), 10 * sd(.y))"
+#' wide_gauss = update(gauss, family = "wide_gaussian", default_prior = default_prior)
+update.mcpfamily = function(object, ...) {
+  changes = list(...)
+  checkmate::assert_names(names(changes), type = "unique", subset.of = names(formals(mcpfamily)), .var.name = "...")
+
+  args = unclass(object)[names(formals(mcpfamily))]
+  for (name in intersect(names(changes), c("jags", "r", "response")))
+    changes[[name]] = utils::modifyList(args[[name]], changes[[name]])
+  args[names(changes)] = changes
+  do.call(mcpfamily, args)
 }
 
 
