@@ -26,5 +26,6 @@ fix_twittercard.R
 logo.png
 ^\.lintr$
 ^\.vscode$
+^tests/testthat/_snaps$
+^tests/.*\.Rout\.fail$
 ^man/figures/README-
-^man/figures/logo_200px\.png$
