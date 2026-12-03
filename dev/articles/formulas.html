@@ -103,7 +103,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Understanding mcp formulas</h1>
             
-            <h4 data-toc-skip class="date">2026-11-24</h4>
+            <h4 data-toc-skip class="date">2026-12-03</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/lindeloev/mcp/blob/dev/vignettes/formulas.Rmd" class="external-link"><code>vignettes/formulas.Rmd</code></a></small>
       <div class="d-none name"><code>formulas.Rmd</code></div>
@@ -460,7 +460,10 @@ in each segment where it applies.</li>
 <code>plot(fit, facet_by = "state")</code>. By default, other numeric
 variables (like <code>z</code>) are held at their mean automatically by
 <code><a href="../reference/interpolate_newdata.html">interpolate_newdata()</a></code>, or can be set explicitly via
-<code>plot(fit, color_by = "state", at = list(z = 0))</code>. See the <a href="../articles/plotting.html">plotting article</a> for more.</li>
+<code>plot(fit, color_by = "state", at = list(z = 0))</code>. Use
+<code>plot(fit, newdata = fit$data)</code> to evaluate at the observed
+values. See the <a href="../articles/plotting.html">plotting article</a>
+for more.</li>
 </ul>
 </div>
 <div class="section level2">

@@ -64,10 +64,11 @@ pp_check(
     [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md),
     and
     [`residuals()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md),
-    missing response histories are supported only in the original fitted
-    data, using retained posterior imputations as histories. Predictions
-    are fresh response draws, including at missing rows. With
-    `arma = "replicate"`,
+    missing responses after the last observed response in a series are
+    forecasts, generated recursively from their history. Earlier gaps
+    are supported only in the original fitted data, using retained
+    posterior imputations as histories. Predictions are fresh response
+    draws, including at missing rows. With `arma = "replicate"`,
     [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
     and
     [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html)
@@ -127,9 +128,11 @@ pp_check(
     and posterior draws.
 
   For posterior evaluation of the original data, retained JAGS
-  imputations supply missing GARMA histories. In models with group-level
-  effects, this currently requires all such effects
-  (`group_effects = TRUE`).
+  imputations supply missing GARMA histories before later observed
+  responses. In models with group-level effects, this currently requires
+  all such effects (`group_effects = TRUE`). Later missing responses are
+  generated from their history (forecasts) with `arma = TRUE`, also in
+  `newdata`.
 
 - ndraws:
 

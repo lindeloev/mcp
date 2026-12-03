@@ -150,7 +150,8 @@ to predict without group-level effects, e.g., for new groups.</p></li>
 <li><p>For models with <code><a href="https://rdrr.io/r/stats/ar.html" class="external-link">ar()</a></code> or <code>ma()</code>: <code><a href="execute-mcp-model.html">fitted()</a></code>, <code><a href="execute-mcp-model.html">residuals()</a></code>, <code><a href="execute-mcp-model.html">log_lik()</a></code>,
 and <code><a href="execute-mcp-model.html">predict()</a></code> condition on the response history by default,
 so <code>newdata</code> must include the response. For <code><a href="execute-mcp-model.html">fitted()</a></code>, <code><a href="execute-mcp-model.html">predict()</a></code>, and
-<code><a href="execute-mcp-model.html">residuals()</a></code>, missing response histories are supported only in the original
+<code><a href="execute-mcp-model.html">residuals()</a></code>, missing responses after the last observed response in a
+series are forecasts, generated recursively from their history. Earlier gaps are supported only in the original
 fitted data, using retained posterior imputations as histories. Predictions
 are fresh response draws, including at missing rows. With <code>arma = "replicate"</code>,
 <code><a href="execute-mcp-model.html">predict()</a></code> and <code><a href="https://mc-stan.org/rstantools/reference/posterior_predict.html" class="external-link">posterior_predict()</a></code> generate
@@ -201,8 +202,9 @@ the GARMA residual recurrence. Requires the response variable in <code>newdata</
 the observed responses. Only for predictions: <code><a href="execute-mcp-model.html">predict()</a></code>, <code>posterior_predict()</code>, and
 <code><a href="pp_check.html">pp_check()</a></code> (where it is the default). Applies equally to prior and posterior draws.</p></li>
 </ul><p>For posterior evaluation of the original data, retained JAGS imputations
-supply missing GARMA histories. In models with group-level effects, this
-currently requires all such effects (<code>group_effects = TRUE</code>).</p></dd>
+supply missing GARMA histories before later observed responses. In models with group-level effects, this
+currently requires all such effects (<code>group_effects = TRUE</code>). Later missing responses are generated
+from their history (forecasts) with <code>arma = TRUE</code>, also in <code>newdata</code>.</p></dd>
 
 
 <dt id="arg-transform">transform<a class="anchor" aria-label="anchor" href="#arg-transform"></a></dt>
@@ -221,8 +223,8 @@ counts.</p></dd>
     <p>For AR/MA models, <code>posterior_predict()</code> conditions on the observed
 response history, just like <code><a href="execute-mcp-model.html">predict()</a></code>. Use <code>arma = "replicate"</code> in either
 method to generate fresh response histories recursively. Missing responses
-in the original data are filled with retained imputations only to supply
-histories. With <code>arma = TRUE</code>, <code>posterior_predict()</code> draws from the response
+before later observed responses in the original data are filled with retained imputations only to supply
+histories, and later missing responses are forecasts. With <code>arma = TRUE</code>, <code>posterior_predict()</code> draws from the response
 distributions whose means <code>posterior_epred()</code> returns, including at missing
 rows. These methods require posterior draws. For prior prediction, use
 <code><a href="execute-mcp-model.html">predict()</a></code> with <code>prior = TRUE</code>; <code>arma</code> selects the same behavior.</p>

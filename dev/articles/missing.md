@@ -111,16 +111,15 @@ imputations
 
 ![](missing_files/figure-html/unnamed-chunk-5-1.png)
 
-Use
 [`fitted()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
-for the expected response at each row and
+and
 [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
-for a fresh response. Both return all rows, so you can use
-`filter(is.na(y))` to inspect the missing responses. For this model,
-predictions and imputations at the gaps have the same distribution. In a
-[time series](#imputations-in-time-series), they can differ, and
+also return the rows with missing responses because they evaluate the
+model at every row. Use
 [`imputed()`](https://lindeloev.github.io/mcp/dev/reference/imputed.md)
-use more available information.
+for the missing responses themselves: in a [time
+series](#imputations-in-time-series), only imputations use the observed
+responses after a gap.
 
 ### Visualizing imputations
 
@@ -238,8 +237,12 @@ Default
 [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
 uses the history up to each row to generate a fresh response. Earlier
 imputations in that history can already contain information from later
-observations. Use `predict(fit, arma = "replicate")` to generate a fresh
-series recursively. See the [time-series
+observations, so predictions after a gap are in-sample evaluations
+rather than forecasts. Missing responses after the last observed
+response have no later observations, so they are forecasts generated
+recursively from their history. This also works in `newdata`. Use
+`predict(fit, arma = "replicate")` to generate a fresh series
+recursively. See the [time-series
 article](https://lindeloev.github.io/mcp/dev/articles/arma.md) for
 examples.
 

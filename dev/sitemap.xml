@@ -22,6 +22,7 @@
 <url><loc>https://lindeloev.github.io/mcp/dev/news/index.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/as_draws.mcpfit.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/as_jags.html</loc></url>
+<url><loc>https://lindeloev.github.io/mcp/dev/reference/as_mcpfamily.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/bernoulli.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/demo_fit.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/draws-index-mcp.html</loc></url>
@@ -55,5 +56,6 @@
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/prior_summary.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/sd_to_prec.html</loc></url>
 <url><loc>https://lindeloev.github.io/mcp/dev/reference/summary.mcpfit.html</loc></url>
+<url><loc>https://lindeloev.github.io/mcp/dev/reference/update.mcpfamily.html</loc></url>
 </urlset>
 

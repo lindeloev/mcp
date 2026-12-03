@@ -71,23 +71,32 @@
 <h2 class="pkg-version" data-toc-text="development version" id="mcp-development-version">mcp (development version)<a class="anchor" aria-label="anchor" href="#mcp-development-version"></a></h2>
 <div class="section level3">
 <h3 id="major-new-features-development-version">Major new features<a class="anchor" aria-label="anchor" href="#major-new-features-development-version"></a></h3>
-<ul><li><p><strong>Custom families:</strong> Define your own response distribution using <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code>, e.g., a Student-t family for robust change point regression. See <a href="https://lindeloev.github.io/mcp/articles/custom_families.html">Custom families</a>. The built-in families are now defined using <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code> too. <code>fit$family</code> is now an <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code>.</p></li>
+<ul><li><p><strong>Custom families:</strong> Define your own response distribution using <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code>, e.g., a Student-t family for robust change point regression. See <a href="https://lindeloev.github.io/mcp/articles/custom_families.html">Custom families</a>. The built-in families are now defined using <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code> too. <code>fit$family</code> is now an <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code>. Use <code><a href="../reference/as_mcpfamily.html">as_mcpfamily()</a></code> to get the <code>mcpfamily</code> of a built-in family and <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> to modify a family, e.g., <code>update(as_mcpfamily(gaussian()), r = list(...))</code>.</p></li>
 <li><p><strong>Run the model directly in JAGS:</strong> <code>as_jags(fit)</code> (along with above <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code>) is now the route to run custom models, so <code>mcp(..., jags_code)</code> and <code>fit$jags_code</code> are deprecated. You can then run your modified/custom model mcp model using <code>rjags</code> with <code>as_jags(fit)</code> contents as arguments. See <code><a href="../reference/as_jags.html">?as_jags</a></code> for examples and more details.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="major-breaking-changes-development-version">Major breaking changes<a class="anchor" aria-label="anchor" href="#major-breaking-changes-development-version"></a></h3>
-<p>None</p>
-</div>
+<ul><li>See above regarding <code>as_jags(fit)</code> deprecating <code>jags_code</code>.</li>
+</ul></div>
 <div class="section level3">
 <h3 id="minor-new-features-development-version">Minor new features<a class="anchor" aria-label="anchor" href="#minor-new-features-development-version"></a></h3>
 <ul><li><p><code><a href="../reference/imputed.html">imputed()</a></code> summarises missing responses, returns individual draws, or includes observed responses to give completed datasets (<code>complete = TRUE</code>).</p></li>
+<li><p><strong>AR/MA forecasts:</strong> With <code>arma = TRUE</code>, missing responses after the last observed response in each series are now generated recursively from their history, e.g., <code>predict(fit, newdata = rbind(fit$data, future))</code>. Previously, <code>newdata</code> with missing responses gave an error.</p></li>
 <li><p><code><a href="../reference/mcp.html">mcp()</a></code> now checks that its JAGS likelihood and the R-side <code><a href="../reference/execute-mcp-model.html">log_lik()</a></code> agree in a few posterior draws, and warns if they do not. This also serves as a safety check for custom families.</p></li>
 <li><p><strong>Better initial values for change points:</strong> Instead of spacing inits evenly, <code>mcp</code> now does a quick R-side scan and sets inits where the model of <code>mu</code> fits the data best while respecting the change point priors. This improves sampling when change points are “clustered”. You can still manually set <code>inits</code> when needed.</p></li>
+<li><p><code>plot(fit, newdata = ...)</code> evaluates the curves at the rows of <code>newdata</code> (e.g., <code>newdata = fit$data</code>) instead of holding continuous predictors at their mean.</p></li>
+<li><p><code>mcp_example("offset")</code> shows a change in an event rate with varying exposure via <code><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset()</a></code>, e.g., adverse events per patient-week.</p></li>
 <li><p><code><a href="../reference/mcp_pars.html">mcp_pars()</a></code> gains a <code>par_type</code> column (<code>"Intercept"</code>, <code>"dummy"</code>, or <code>"slope"</code>), which selects the default prior of each parameter.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="minor-breaking-changes-development-version">Minor breaking changes<a class="anchor" aria-label="anchor" href="#minor-breaking-changes-development-version"></a></h3>
 <ul><li>Summaries from <code><a href="../reference/execute-mcp-model.html">fitted()</a></code>, <code><a href="../reference/execute-mcp-model.html">predict()</a></code>, <code><a href="../reference/execute-mcp-model.html">residuals()</a></code>, and <code><a href="../reference/execute-mcp-model.html">log_lik()</a></code> now include <code>.row</code>, the row number in the evaluated data.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/plot.mcpfit.html">plot()</a></code> no longer cuts off fitted lines and intervals below the lowest data point.</li>
+<li>Adding a coordinate system to <code><a href="../reference/plot.mcpfit.html">plot()</a></code>, e.g., <code>+ coord_cartesian(ylim = ...)</code>, no longer gives a message.</li>
 </ul></div>
 </div>
     <div class="section level2">

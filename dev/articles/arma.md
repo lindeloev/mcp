@@ -714,12 +714,18 @@ series are set to zero.
   [`fitted()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
   and
   [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
-  use those imputations in the history of later rows.
+  use those imputations in the history of later rows. At the gap itself,
   [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
-  generates a fresh response at each row which differs from
+  generates a fresh response given the history, so use
   [`imputed()`](https://lindeloev.github.io/mcp/dev/reference/imputed.md)
-  for AR/MA. See [imputations in time
+  for the missing responses. See [imputations in time
   series](https://lindeloev.github.io/mcp/dev/articles/missing.html#imputations-in-time-series).
+- To forecast, add rows with missing responses after the last observed
+  response, e.g., `predict(fit, newdata = rbind(fit$data, future))`
+  where `future` has `y = NA`. These responses are generated recursively
+  from their history. Predictions in the observed data are in-sample:
+  the parameters, and imputations in the history, are informed by later
+  observations. Validate forecasts on held-out later data instead.
 - [`log_lik()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
   is unavailable if the data has missingness before some observed data.
 - `predict(..., arma = "replicate")`,

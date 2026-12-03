@@ -536,6 +536,10 @@ Distributional families that are not available in base R.
   : Negative Binomial Family for mcp
 - [`mcpfamily()`](https://lindeloev.github.io/mcp/dev/reference/mcpfamily.md)
   **\[experimental\]** : Define a Family for mcp
+- [`as_mcpfamily()`](https://lindeloev.github.io/mcp/dev/reference/as_mcpfamily.md)
+  **\[experimental\]** : Convert a Family to an mcpfamily
+- [`update(`*`<mcpfamily>`*`)`](https://lindeloev.github.io/mcp/dev/reference/update.mcpfamily.md)
+  **\[experimental\]** : Modify an mcpfamily
 
 ## Help and demos
 

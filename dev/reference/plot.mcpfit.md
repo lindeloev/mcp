@@ -20,6 +20,7 @@ plot(
   arma = TRUE,
   ndraws = 500,
   scale = "response",
+  newdata = NULL,
   at = NULL,
   q_fit = lifecycle::deprecated(),
   q_predict = lifecycle::deprecated(),
@@ -40,6 +41,7 @@ plot_dpar(
   arma = TRUE,
   ndraws = 500,
   scale = "response",
+  newdata = NULL,
   at = NULL,
   ...
 )
@@ -152,9 +154,11 @@ plot_dpar(
     draws.
 
   For posterior evaluation of the original data, retained JAGS
-  imputations supply missing GARMA histories. In models with group-level
-  effects, this currently requires all such effects
-  (`group_effects = TRUE`).
+  imputations supply missing GARMA histories before later observed
+  responses. In models with group-level effects, this currently requires
+  all such effects (`group_effects = TRUE`). Later missing responses are
+  generated from their history (forecasts) with `arma = TRUE`, also in
+  `newdata`.
 
 - ndraws:
 
@@ -171,6 +175,16 @@ plot_dpar(
   - `"linear"`: return on the linear-predictor (link) scale, where the
     linear trends are modeled.
 
+- newdata:
+
+  A `data.frame` or `tibble` with the predictor values to evaluate the
+  curves at, e.g., `newdata = fit$data` to use the observed values of
+  continuous
+  predictors/[`offset()`](https://rdrr.io/r/stats/offset.html) instead
+  of holding them at their mean. If `NULL` (default), the curves are
+  evaluated on a grid from
+  [`interpolate_newdata()`](https://lindeloev.github.io/mcp/dev/reference/interpolate_newdata.md).
+
 - at:
 
   Named list setting additional continuous predictors to fixed values.
@@ -178,6 +192,7 @@ plot_dpar(
   auxiliaries can be supplied as explicit scalar design values. Passed
   to
   [`interpolate_newdata()`](https://lindeloev.github.io/mcp/dev/reference/interpolate_newdata.md).
+  With `newdata`, the `at` values replace those columns.
 
 - q_fit, q_predict:
 
@@ -249,6 +264,8 @@ plot(demo_fit, prior = TRUE)  # The prior
 plot(demo_fit, lines = 0, interval = "fitted")  # 95% central interval without lines
 
 plot(demo_fit, interval = "predict", width = 0.8)  # 80% posterior predictive interval
+
+plot(demo_fit, newdata = demo_fit$data)  # Evaluate at the observed rows
 
 plot_dpar(demo_fit, dpar = "sigma", lines = 100)  # Residual standard deviation on y
 

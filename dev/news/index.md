@@ -13,6 +13,11 @@
   [`mcpfamily()`](https://lindeloev.github.io/mcp/dev/reference/mcpfamily.md)
   too. `fit$family` is now an
   [`mcpfamily()`](https://lindeloev.github.io/mcp/dev/reference/mcpfamily.md).
+  Use
+  [`as_mcpfamily()`](https://lindeloev.github.io/mcp/dev/reference/as_mcpfamily.md)
+  to get the `mcpfamily` of a built-in family and
+  [`update()`](https://rdrr.io/r/stats/update.html) to modify a family,
+  e.g., `update(as_mcpfamily(gaussian()), r = list(...))`.
 
 - **Run the model directly in JAGS:** `as_jags(fit)` (along with above
   [`mcpfamily()`](https://lindeloev.github.io/mcp/dev/reference/mcpfamily.md))
@@ -25,13 +30,19 @@
 
 ### Major breaking changes
 
-None
+- See above regarding `as_jags(fit)` deprecating `jags_code`.
 
 ### Minor new features
 
 - [`imputed()`](https://lindeloev.github.io/mcp/dev/reference/imputed.md)
   summarises missing responses, returns individual draws, or includes
   observed responses to give completed datasets (`complete = TRUE`).
+
+- **AR/MA forecasts:** With `arma = TRUE`, missing responses after the
+  last observed response in each series are now generated recursively
+  from their history, e.g.,
+  `predict(fit, newdata = rbind(fit$data, future))`. Previously,
+  `newdata` with missing responses gave an error.
 
 - [`mcp()`](https://lindeloev.github.io/mcp/dev/reference/mcp.md) now
   checks that its JAGS likelihood and the R-side
@@ -44,6 +55,14 @@ None
   model of `mu` fits the data best while respecting the change point
   priors. This improves sampling when change points are “clustered”. You
   can still manually set `inits` when needed.
+
+- `plot(fit, newdata = ...)` evaluates the curves at the rows of
+  `newdata` (e.g., `newdata = fit$data`) instead of holding continuous
+  predictors at their mean.
+
+- `mcp_example("offset")` shows a change in an event rate with varying
+  exposure via [`offset()`](https://rdrr.io/r/stats/offset.html), e.g.,
+  adverse events per patient-week.
 
 - [`mcp_pars()`](https://lindeloev.github.io/mcp/dev/reference/mcp_pars.md)
   gains a `par_type` column (`"Intercept"`, `"dummy"`, or `"slope"`),
@@ -58,6 +77,15 @@ None
   and
   [`log_lik()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
   now include `.row`, the row number in the evaluated data.
+
+### Bug fixes
+
+- [`plot()`](https://lindeloev.github.io/mcp/dev/reference/plot.mcpfit.md)
+  no longer cuts off fitted lines and intervals below the lowest data
+  point.
+- Adding a coordinate system to
+  [`plot()`](https://lindeloev.github.io/mcp/dev/reference/plot.mcpfit.md),
+  e.g., `+ coord_cartesian(ylim = ...)`, no longer gives a message.
 
 ## mcp 0.4.0
 

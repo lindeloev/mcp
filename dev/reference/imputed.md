@@ -1,8 +1,9 @@
 # Imputed Responses
 
 Get posterior draws of the missing responses in `fit$data`. Use
-`complete = TRUE` to include the observed responses in each draw. For
-predictions of fresh responses, including at the missing rows, use
+`complete = TRUE` to include the observed responses in each draw. In
+AR/MA models, imputations use the observed responses on both sides of a
+gap, unlike
 [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md).
 See the [missing data
 article](https://lindeloev.github.io/mcp/articles/missing.html) for

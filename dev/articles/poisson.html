@@ -103,7 +103,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Poisson and negative-binomial change point analysis</h1>
             
-            <h4 data-toc-skip class="date">2026-11-24</h4>
+            <h4 data-toc-skip class="date">2026-12-03</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/lindeloev/mcp/blob/dev/vignettes/poisson.Rmd" class="external-link"><code>vignettes/poisson.Rmd</code></a></small>
       <div class="d-none name"><code>poisson.Rmd</code></div>
@@ -266,18 +266,56 @@ or population size) varies across observations, you can model rates
 \text{exposure}</span> on the log link by supplying
 <code>offset(log(exposure))</code>:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Example: Event counts over varying observation durations (as here) or population</span></span>
-<span><span class="va">model</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="va">events</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">+</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">exposure</span><span class="op">)</span><span class="op">)</span>,  <span class="co"># Segment 1</span></span>
-<span>  <span class="op">~</span> <span class="fl">1</span> <span class="op">+</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">exposure</span><span class="op">)</span><span class="op">)</span>          <span class="co"># Segment 2</span></span>
+<code class="sourceCode R"><span><span class="va">model</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="va">events</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">+</span> <span class="va">week</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">patient_weeks</span><span class="op">)</span><span class="op">)</span>,  <span class="co"># Declining log-rate per patient-week</span></span>
+<span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">patient_weeks</span><span class="op">)</span><span class="op">)</span>                 <span class="co"># At cp_1: Joined plateau (constant rate)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">fit</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model</span>, data <span class="op">=</span> <span class="va">df</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>  <span class="co"># implicit link = "log"</span></span></code></pre></div>
+<span><span class="va">fit_offset</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model</span>, data <span class="op">=</span> <span class="va">data</span>, family <span class="op">=</span> <span class="fu"><a href="../reference/negbinomial.html">negbinomial</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>  <span class="co"># implicit link = "log"</span></span></code></pre></div>
+<p>This is the model in <code>mcp_example("offset")</code>. It simulates
+weekly counts of adverse events in a clinical trial, where the rate is
+high early in treatment and then levels off. It uses
+<code><a href="../reference/negbinomial.html">negbinomial()</a></code> because adverse event counts are often
+overdispersed, but the same code works with <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson()</a></code>.
+Because patients drop out, the exposure (<code>patient_weeks</code>)
+declines over time. See <code>fit_offset$example_code</code> for the
+simulation code.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_offset</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp_example.html">mcp_example</a></span><span class="op">(</span><span class="st">"offset"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="poisson_files/figure-html/unnamed-chunk-11-1.png" class="r-plt" alt="" width="768"></p>
+<p>The plot shows the counts. By default, <code><a href="../reference/plot.mcpfit.html">plot()</a></code> holds
+additional continuous predictors, including the exposure, at their mean.
+Here, <code>newdata = fit$data</code> evaluates the curves and the
+posterior predictive interval at the observed exposure in each week
+instead, so they follow the data.</p>
+<p>Note that the counts keep falling after the change point, so the
+plateau is not visible in the counts. The model attributes this decline
+to the dropout, because the offset scales the expected count by the
+exposure. To see the rate itself, hold the exposure at a fixed value
+using <code>at</code>. Here, 100 patient-weeks gives the number of
+events per 100 patient-weeks:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_offset</span>, at <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>patient_weeks <span class="op">=</span> <span class="fl">100</span><span class="op">)</span>, geom_data <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>y <span class="op">=</span> <span class="st">"Events per 100 patient-weeks"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="poisson_files/figure-html/unnamed-chunk-12-1.png" class="r-plt" alt="" width="576"></p>
+<p><code>geom_data = FALSE</code> hides the data points, because they
+are counts at the observed exposure, not at 100 patient-weeks. The rate
+is high early in treatment, declines until the change point, and then
+stays constant. This is the joined plateau in the model.</p>
 <p><code><a href="../reference/execute-mcp-model.html">fitted()</a></code> returns expected counts given each row’s
 exposure. To get expected rates per unit of exposure, set the exposure
 to 1 in <code>newdata</code>, so that the offset is <span class="math inline">\log(1) = 0</span>:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/execute-mcp-model.html">fitted</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">df</span>, exposure <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/execute-mcp-model.html">fitted</a></span><span class="op">(</span><span class="va">fit_offset</span>, newdata <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">fit_offset</span><span class="op">$</span><span class="va">data</span>, patient_weeks <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## <span style="color: #949494;"># A tibble: 6 × 8</span></span></span>
+<span><span class="co">##   events  week patient_weeks  .row .mean    .sd .lower .upper</span></span>
+<span><span class="co">##    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">1</span>     88     1             1     1 0.268 0.031<span style="text-decoration: underline;">7</span>  0.215  0.338</span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">2</span>     54     2             1     2 0.250 0.026<span style="text-decoration: underline;">8</span>  0.203  0.308</span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">3</span>     52     3             1     3 0.232 0.022<span style="text-decoration: underline;">5</span>  0.192  0.281</span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">4</span>     87     4             1     4 0.216 0.018<span style="text-decoration: underline;">9</span>  0.182  0.256</span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">5</span>     89     5             1     5 0.201 0.015<span style="text-decoration: underline;">9</span>  0.172  0.234</span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">6</span>     39     6             1     6 0.187 0.013<span style="text-decoration: underline;">5</span>  0.162  0.215</span></span></code></pre>
 <p>This works the same way for <code><a href="../reference/execute-mcp-model.html">predict()</a></code>, which then
 returns predicted counts at unit exposure. The
 <code>fitted(..., rate = TRUE)</code> argument does not apply to Poisson
@@ -313,26 +351,26 @@ is at <code>date = 0</code>, far from the data, so we measure the decay
 from the first year (<code>I(date - 1851)</code>) to reduce the
 posterior correlation between intercept and slope. This helps
 sampling:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Fit an intercept-only model</span></span>
 <span><span class="va">fit_flat</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">n</span> <span class="op">~</span> <span class="fl">1</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">df</span>, family<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="op">)</span>, par_x <span class="op">=</span> <span class="st">"date"</span><span class="op">)</span></span>
 <span><span class="va">fit_decay</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">n</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="va">date</span> <span class="op">-</span> <span class="fl">1851</span><span class="op">)</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">df</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="op">)</span>, par_x <span class="op">=</span> <span class="st">"date"</span><span class="op">)</span></span>
 <span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_flat</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_decay</span><span class="op">)</span></span></code></pre></div>
-<p><img src="poisson_files/figure-html/unnamed-chunk-12-1.png" class="r-plt" alt="" width="700"></p>
+<p><img src="poisson_files/figure-html/unnamed-chunk-14-1.png" class="r-plt" alt="" width="700"></p>
 <p>Now we compute and compare the LOO ELPDs:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_loo</span> <span class="op">=</span> <span class="fu"><a href="../reference/loo.mcpfit.html">loo</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Warning: Some Pareto k diagnostic values are too high. See help('pareto-k-diagnostic') for details.</span></span></code></pre>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_flat_loo</span> <span class="op">=</span> <span class="fu"><a href="../reference/loo.mcpfit.html">loo</a></span><span class="op">(</span><span class="va">fit_flat</span><span class="op">)</span></span>
 <span><span class="va">fit_decay_loo</span> <span class="op">=</span> <span class="fu"><a href="../reference/loo.mcpfit.html">loo</a></span><span class="op">(</span><span class="va">fit_decay</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">loo</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/loo/reference/loo_compare.html" class="external-link">loo_compare</a></span><span class="op">(</span><span class="va">fit_loo</span>, <span class="va">fit_flat_loo</span>, <span class="va">fit_decay_loo</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   model elpd_diff se_diff p_worse       diag_diff      diag_elpd</span></span>
 <span><span class="co">##  model1       0.0     0.0      NA                 4 k_psis &gt; 0.7</span></span>
-<span><span class="co">##  model3      -3.2     3.6    0.82 |elpd_diff| &lt; 4               </span></span>
+<span><span class="co">##  model3      -3.2     3.6    0.81 |elpd_diff| &lt; 4               </span></span>
 <span><span class="co">##  model2     -32.9     8.3    1.00</span></span></code></pre>
 <pre><code><span><span class="co">## </span></span>
 <span><span class="co">## Diagnostic flags present.</span></span>
@@ -347,15 +385,15 @@ Pareto <span class="math inline">k</span> values in the change point
 model, so its PSIS-LOO estimate is less reliable. Taken together, the
 data cannot clearly distinguish an abrupt change from a gradual decay.
 Another approach is to look at the model weights:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">loo_list</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">fit_loo</span>, <span class="va">fit_flat_loo</span>, <span class="va">fit_decay_loo</span><span class="op">)</span></span>
 <span><span class="fu">loo</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/loo/reference/loo_model_weights.html" class="external-link">loo_model_weights</a></span><span class="op">(</span><span class="va">loo_list</span>, method<span class="op">=</span><span class="st">"pseudobma"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Method: pseudo-BMA+ with Bayesian bootstrap</span></span>
 <span><span class="co">## ------</span></span>
 <span><span class="co">##        weight</span></span>
-<span><span class="co">## model1 0.796 </span></span>
+<span><span class="co">## model1 0.800 </span></span>
 <span><span class="co">## model2 0.000 </span></span>
-<span><span class="co">## model3 0.204</span></span></code></pre>
+<span><span class="co">## model3 0.200</span></span></code></pre>
 <p>Again, the change point model is preferred and the weights show the
 same ranking as implied by <code>loo_compare</code>, but the decay model
 retains a non-negligible weight.</p>
@@ -365,7 +403,7 @@ retains a non-negligible weight.</p>
 </h2>
 <p>Here is the JAGS code for the full Poisson change-point model
 above.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/as_jags.html">as_jags</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## model {</span></span>
 <span><span class="co">##   # Priors for change points</span></span>

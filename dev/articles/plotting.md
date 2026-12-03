@@ -149,6 +149,14 @@ plot(fit, facet_by = "state", at = list(z = 0), interval = "fitted")
 Note that the data points are not adjusted, so they are shown at their
 observed `z`.
 
+To evaluate the curves at the observed values instead, e.g., the
+exposure in [`offset()`](https://rdrr.io/r/stats/offset.html) or the
+number of trials, use `newdata = fit$data`. The curves then connect the
+rows of `newdata`, so they are only evaluated at its values of the
+change-point variable. You can also supply your own `newdata`, e.g., to
+plot a forecast beyond the data. See `mcp_example("offset")` for an
+example with varying exposure.
+
 For [group-level
 effects](https://lindeloev.github.io/mcp/dev/articles/group_effects.md),
 use `facet_by` to show the group-specific curves, e.g.,

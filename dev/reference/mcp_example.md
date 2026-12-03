@@ -38,6 +38,10 @@ mcp_example_data(name)
   - `"multiple"`: Multiple regression with categorical predictors and
     interactions.
 
+  - `"offset"`: Negative binomial event rate with varying exposure
+    ([`offset()`](https://rdrr.io/r/stats/offset.html)), declining to a
+    plateau.
+
   - `"sigma"`: A change in "sigma" dpar, including a slope on sigma.
 
   - `"void"`: Missing data around change points.

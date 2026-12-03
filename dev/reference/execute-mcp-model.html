@@ -179,7 +179,8 @@ to predict without group-level effects, e.g., for new groups.</p></li>
 <li><p>For models with <code><a href="https://rdrr.io/r/stats/ar.html" class="external-link">ar()</a></code> or <code>ma()</code>: <code>fitted()</code>, <code>residuals()</code>, <code>log_lik()</code>,
 and <code>predict()</code> condition on the response history by default,
 so <code>newdata</code> must include the response. For <code>fitted()</code>, <code>predict()</code>, and
-<code>residuals()</code>, missing response histories are supported only in the original
+<code>residuals()</code>, missing responses after the last observed response in a
+series are forecasts, generated recursively from their history. Earlier gaps are supported only in the original
 fitted data, using retained posterior imputations as histories. Predictions
 are fresh response draws, including at missing rows. With <code>arma = "replicate"</code>,
 <code>predict()</code> and <code><a href="https://mc-stan.org/rstantools/reference/posterior_predict.html" class="external-link">posterior_predict()</a></code> generate
@@ -235,8 +236,9 @@ the GARMA residual recurrence. Requires the response variable in <code>newdata</
 the observed responses. Only for predictions: <code>predict()</code>, <code><a href="posterior_epred.mcpfit.html">posterior_predict()</a></code>, and
 <code><a href="pp_check.html">pp_check()</a></code> (where it is the default). Applies equally to prior and posterior draws.</p></li>
 </ul><p>For posterior evaluation of the original data, retained JAGS imputations
-supply missing GARMA histories. In models with group-level effects, this
-currently requires all such effects (<code>group_effects = TRUE</code>).</p></dd>
+supply missing GARMA histories before later observed responses. In models with group-level effects, this
+currently requires all such effects (<code>group_effects = TRUE</code>). Later missing responses are generated
+from their history (forecasts) with <code>arma = TRUE</code>, also in <code>newdata</code>.</p></dd>
 
 
 <dt id="arg-ndraws">ndraws<a class="anchor" aria-label="anchor" href="#arg-ndraws"></a></dt>
@@ -296,8 +298,8 @@ evaluated quantity otherwise.</p></li>
 <li><p><code>.lower</code> and <code>.upper</code>: The lower and upper ends of the central interval given in <code>width</code>.</p></li>
 </ul><p>For <code>predict()</code> with built-in families, these are the exact moments and quantiles of the
 posterior predictive distribution given the evaluated draws (the mixture over draws), so they do not
-vary with the seed. Two exceptions: <code>ndraws</code> selects draws at random, and <code>arma = "replicate"</code>
-conditions on randomly generated response histories, i.e., a Monte Carlo approximation.</p>
+vary with the seed. Two exceptions: <code>ndraws</code> selects draws at random, and AR/MA forecasts and
+<code>arma = "replicate"</code> condition on randomly generated response histories, i.e., a Monte Carlo approximation.</p>
 <p>With <code>prior = TRUE</code>, these are the analogous prior summaries. mcp's own
 columns are dot-prefixed to avoid collisions with data columns.</p></li>
 <li><p>If <code>summary = FALSE</code> and <code>draws_format = "tidy"</code>: A <code>tidybayes</code> <code>tibble</code> with all the posterior
@@ -334,10 +336,15 @@ settings evaluate conditional or counterfactual log-likelihoods (e.g.,
 without group-level effects or serial correlation); they cannot be used in
 <code><a href="loo.mcpfit.html">loo()</a></code> or <code><a href="loo.mcpfit.html">waic()</a></code> because estimating information criteria for reduced
 models requires refitting.</p>
-<p>Use <code><a href="imputed.html">imputed()</a></code> to extract draws of missing responses in the fitted data.
-<code>fitted()</code> gives expected responses and <code>predict()</code> gives fresh predictions,
-including at rows where the response column contains <code>NA</code>. In AR/MA models,
-imputations supply missing responses in the history for later rows.</p>
+<p>Use <code><a href="imputed.html">imputed()</a></code> to get the missing responses in the fitted data. <code>fitted()</code> and
+<code>predict()</code> also return rows where the response is <code>NA</code>, but they are not
+imputations: in AR/MA models, they evaluate each row given its history, while
+imputations use all observed responses. In AR/MA models,
+imputations supply missing responses in the history for later observed rows.
+Missing responses after the last observed response in a series are instead
+generated from their history, i.e., forecasts. Predictions after a gap are
+in-sample evaluations: the imputations, as well as the parameters, are informed by later
+observations. Validate forecasts on held-out later data instead.</p>
     </div>
     <div class="section level2">
     <h2 id="functions">Functions<a class="anchor" aria-label="anchor" href="#functions"></a></h2>
@@ -480,20 +487,6 @@ imputations supply missing responses in the history for later rows.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span>    <span style="color: #BB0000;">NA</span>    68 B        68  41.2  4.45  32.6    50.0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span>    <span style="color: #BB0000;">NA</span>    84 B        84  34.6  4.37  25.9    43.3</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span>    <span style="color: #BB0000;">NA</span>    96 B        96  29.6  4.44  20.9    38.3</span>
-<span class="r-in"><span><span class="fu">fitted</span><span class="op">(</span><span class="va">missing_fit</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span>  <span class="co"># Expected responses at those rows</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 10 × 8</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        y     x state  .row .mean   .sd .lower .upper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span>    <span style="color: #BB0000;">NA</span>     8 B         8  35.4 1.10    33.2   37.6</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span>    <span style="color: #BB0000;">NA</span>    19 A        19  15.5 0.824   13.9   17.2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span>    <span style="color: #BB0000;">NA</span>    27 A        27  17.1 0.757   15.6   18.6</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span>    <span style="color: #BB0000;">NA</span>    28 B        28  39.4 0.774   37.9   40.9</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span>    <span style="color: #BB0000;">NA</span>    29 A        29  17.5 0.758   16.1   19.0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span>    <span style="color: #BB0000;">NA</span>    30 B        30  39.8 0.775   38.3   41.3</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span>    <span style="color: #BB0000;">NA</span>    31 A        31  17.9 0.767   16.4   19.4</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span>    <span style="color: #BB0000;">NA</span>    68 B        68  41.2 1.18    39.2   43.8</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span>    <span style="color: #BB0000;">NA</span>    84 B        84  34.6 0.885   32.8   36.3</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span>    <span style="color: #BB0000;">NA</span>    96 B        96  29.6 1.27    27.0   32.0</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

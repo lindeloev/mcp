@@ -137,7 +137,8 @@ between to speed up the computation.</p>
 <p>Categorical variables and requested grouping factors are combined factorially (all level combinations).
 Additional continuous predictors are held at their observed means, or at values supplied through <code>at</code>.
 Family-specific response auxiliaries are not interpolated. Supply binomial
-trial counts as a scalar in <code>at</code> or use <code>newdata</code> for a varying design.</p>
+trial counts as a scalar in <code>at</code> or use <code>newdata</code> for a varying design, e.g.,
+<code>plot(fit, newdata = fit$data)</code>.</p>
 <p>Likelihood weights are needed only when evaluating <code><a href="execute-mcp-model.html">log_lik()</a></code> and
 therefore need not be supplied here.</p>
     </div>

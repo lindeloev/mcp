@@ -191,14 +191,56 @@ population size) varies across observations, you can model rates \lambda
 
 ``` r
 
-# Example: Event counts over varying observation durations (as here) or population
 model = list(
-  events ~ 1 + year + offset(log(exposure)),  # Segment 1
-  ~ 1 + year + offset(log(exposure))          # Segment 2
+  events ~ 1 + week + offset(log(patient_weeks)),  # Declining log-rate per patient-week
+  ~ 0 + offset(log(patient_weeks))                 # At cp_1: Joined plateau (constant rate)
 )
 
-fit = mcp(model, data = df, family = poisson())  # implicit link = "log"
+fit_offset = mcp(model, data = data, family = negbinomial())  # implicit link = "log"
 ```
+
+This is the model in `mcp_example("offset")`. It simulates weekly counts
+of adverse events in a clinical trial, where the rate is high early in
+treatment and then levels off. It uses
+[`negbinomial()`](https://lindeloev.github.io/mcp/dev/reference/negbinomial.md)
+because adverse event counts are often overdispersed, but the same code
+works with [`poisson()`](https://rdrr.io/r/stats/family.html). Because
+patients drop out, the exposure (`patient_weeks`) declines over time.
+See `fit_offset$example_code` for the simulation code.
+
+``` r
+
+fit_offset = mcp_example("offset")
+```
+
+![](poisson_files/figure-html/unnamed-chunk-11-1.png)
+
+The plot shows the counts. By default,
+[`plot()`](https://lindeloev.github.io/mcp/dev/reference/plot.mcpfit.md)
+holds additional continuous predictors, including the exposure, at their
+mean. Here, `newdata = fit$data` evaluates the curves and the posterior
+predictive interval at the observed exposure in each week instead, so
+they follow the data.
+
+Note that the counts keep falling after the change point, so the plateau
+is not visible in the counts. The model attributes this decline to the
+dropout, because the offset scales the expected count by the exposure.
+To see the rate itself, hold the exposure at a fixed value using `at`.
+Here, 100 patient-weeks gives the number of events per 100
+patient-weeks:
+
+``` r
+
+plot(fit_offset, at = list(patient_weeks = 100), geom_data = FALSE) +
+  ggplot2::labs(y = "Events per 100 patient-weeks")
+```
+
+![](poisson_files/figure-html/unnamed-chunk-12-1.png)
+
+`geom_data = FALSE` hides the data points, because they are counts at
+the observed exposure, not at 100 patient-weeks. The rate is high early
+in treatment, declines until the change point, and then stays constant.
+This is the joined plateau in the model.
 
 [`fitted()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
 returns expected counts given each row’s exposure. To get expected rates
@@ -207,8 +249,18 @@ offset is \log(1) = 0:
 
 ``` r
 
-fitted(fit, newdata = transform(df, exposure = 1))
+head(fitted(fit_offset, newdata = transform(fit_offset$data, patient_weeks = 1)))
 ```
+
+    ## # A tibble: 6 × 8
+    ##   events  week patient_weeks  .row .mean    .sd .lower .upper
+    ##    <dbl> <int>         <dbl> <int> <dbl>  <dbl>  <dbl>  <dbl>
+    ## 1     88     1             1     1 0.268 0.0317  0.215  0.338
+    ## 2     54     2             1     2 0.250 0.0268  0.203  0.308
+    ## 3     52     3             1     3 0.232 0.0225  0.192  0.281
+    ## 4     87     4             1     4 0.216 0.0189  0.182  0.256
+    ## 5     89     5             1     5 0.201 0.0159  0.172  0.234
+    ## 6     39     6             1     6 0.187 0.0135  0.162  0.215
 
 This works the same way for
 [`predict()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md),
@@ -254,7 +306,7 @@ fit_decay = mcp(list(n ~ 1 + I(date - 1851)), data = df, family = poisson(), par
 plot(fit_flat) + plot(fit_decay)
 ```
 
-![](poisson_files/figure-html/unnamed-chunk-12-1.png)
+![](poisson_files/figure-html/unnamed-chunk-14-1.png)
 
 Now we compute and compare the LOO ELPDs:
 
@@ -278,7 +330,7 @@ loo::loo_compare(fit_loo, fit_flat_loo, fit_decay_loo)
 
     ##   model elpd_diff se_diff p_worse       diag_diff      diag_elpd
     ##  model1       0.0     0.0      NA                 4 k_psis > 0.7
-    ##  model3      -3.2     3.6    0.82 |elpd_diff| < 4               
+    ##  model3      -3.2     3.6    0.81 |elpd_diff| < 4               
     ##  model2     -32.9     8.3    1.00
 
     ## 
@@ -304,9 +356,9 @@ loo::loo_model_weights(loo_list, method="pseudobma")
     ## Method: pseudo-BMA+ with Bayesian bootstrap
     ## ------
     ##        weight
-    ## model1 0.796 
+    ## model1 0.800 
     ## model2 0.000 
-    ## model3 0.204
+    ## model3 0.200
 
 Again, the change point model is preferred and the weights show the same
 ranking as implied by `loo_compare`, but the decay model retains a

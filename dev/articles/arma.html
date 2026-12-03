@@ -103,7 +103,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Time series change points</h1>
             
-            <h4 data-toc-skip class="date">2026-11-24</h4>
+            <h4 data-toc-skip class="date">2026-12-03</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/lindeloev/mcp/blob/dev/vignettes/arma.Rmd" class="external-link"><code>vignettes/arma.Rmd</code></a></small>
       <div class="d-none name"><code>arma.Rmd</code></div>
@@ -712,9 +712,18 @@ before the start of the series are set to zero.</p>
 <li>Use <code><a href="../reference/imputed.html">imputed()</a></code> to fill gaps. It gives draws of the
 missing responses given all the observed data. <code><a href="../reference/execute-mcp-model.html">fitted()</a></code> and
 <code><a href="../reference/execute-mcp-model.html">predict()</a></code> use those imputations in the history of later
-rows. <code><a href="../reference/execute-mcp-model.html">predict()</a></code> generates a fresh response at each row
-which differs from <code><a href="../reference/imputed.html">imputed()</a></code> for AR/MA. See <a href="../articles/missing.html#imputations-in-time-series">imputations
+rows. At the gap itself, <code><a href="../reference/execute-mcp-model.html">predict()</a></code> generates a fresh
+response given the history, so use <code><a href="../reference/imputed.html">imputed()</a></code> for the
+missing responses. See <a href="../articles/missing.html#imputations-in-time-series">imputations
 in time series</a>.</li>
+<li>To forecast, add rows with missing responses after the last observed
+response, e.g.,
+<code>predict(fit, newdata = rbind(fit$data, future))</code> where
+<code>future</code> has <code>y = NA</code>. These responses are
+generated recursively from their history. Predictions in the observed
+data are in-sample: the parameters, and imputations in the history, are
+informed by later observations. Validate forecasts on held-out later
+data instead.</li>
 <li>
 <code><a href="../reference/execute-mcp-model.html">log_lik()</a></code> is unavailable if the data has missingness
 before some observed data.</li>

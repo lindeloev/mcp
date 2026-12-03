@@ -103,7 +103,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Custom families</h1>
             
-            <h4 data-toc-skip class="date">2026-11-24</h4>
+            <h4 data-toc-skip class="date">2026-12-03</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/lindeloev/mcp/blob/dev/vignettes/custom_families.Rmd" class="external-link"><code>vignettes/custom_families.Rmd</code></a></small>
       <div class="d-none name"><code>custom_families.Rmd</code></div>
@@ -119,7 +119,11 @@ work with the full <code>mcp</code> machinery for inference, plots and
 predictions, hypothesis testing, etc.</p>
 <p>We start with a minimal <code><a href="../reference/mcpfamily.html">mcpfamily()</a></code>. Then show how
 specifying more parts of the <code>mcpfamily</code> enables using more
-<code>mcp</code> functionality.</p>
+<code>mcp</code> functionality. In the end, we will have covered: *
+change-point student-t for robust regression (custom distributional
+parameter) * change-point meta-analysis (custom auxiliary response
+column) * change-point survival (custom likelihood) * change-point
+censored regression (modifying a built-in family)</p>
 <div class="warning">
 <p><code><a href="../reference/mcpfamily.html">mcpfamily()</a></code> is currently experimental, so its arguments
 may change in future releases.</p>
@@ -130,77 +134,76 @@ may change in future releases.</p>
 <p>We will make a Student-t family for robust regression. It has three
 dpars: the location <code>mu</code>, the scale <code>sigma</code>, and
 the degrees of freedom <code>nu</code>, where small <code>nu</code>
-gives heavy tails. Here is some data with a joined slope after the
-change point and heavy-tailed residuals:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">data_t</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">100</span><span class="op">)</span></span>
-<span><span class="va">data_t</span><span class="op">$</span><span class="va">y</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">data_t</span><span class="op">$</span><span class="va">x</span> <span class="op">&lt;</span> <span class="fl">50</span>, <span class="fl">10</span>, <span class="fl">10</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="op">(</span><span class="va">data_t</span><span class="op">$</span><span class="va">x</span> <span class="op">-</span> <span class="fl">50</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/TDist.html" class="external-link">rt</a></span><span class="op">(</span><span class="fl">100</span>, df <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+gives heavy tails.</p>
 <div class="section level3">
-<h3 id="the-minimal-family">The minimal family<a class="anchor" aria-label="anchor" href="#the-minimal-family"></a>
+<h3 id="the-minimal-t-family">The minimal t family<a class="anchor" aria-label="anchor" href="#the-minimal-t-family"></a>
 </h3>
 <p>A family needs only what is required to fit the model:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">student</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcpfamily.html">mcpfamily</a></span><span class="op">(</span></span>
 <span>  family <span class="op">=</span> <span class="st">"student"</span>,  <span class="co"># Display name</span></span>
-<span>  links <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="st">"identity"</span>, sigma <span class="op">=</span> <span class="st">"log"</span>, nu <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,  <span class="co"># A link function for each dpar</span></span>
-<span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="fl">0</span>, nu <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,  <span class="co"># See tip-box below</span></span>
+<span>  links <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="st">"identity"</span>, sigma <span class="op">=</span> <span class="st">"log"</span>, nu <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,  <span class="co"># A link function for each dpar.</span></span>
+<span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="fl">0</span>, nu <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,  <span class="co"># Truncation of priors for dpars not included in formulas.</span></span>
 <span></span>
 <span>  <span class="co"># JAGS likelihood: y ~ dt(mu, 1/sigma^2, nu). Run as_jags(fit, family = student) to see it.</span></span>
 <span>  jags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>likelihood <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">context</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">context</span><span class="op">$</span><span class="va">y</span>, <span class="st">" ~ dt("</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"mu"</span><span class="op">)</span>, <span class="st">", 1 / "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"sigma"</span><span class="op">)</span>, <span class="st">"^2, "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"nu"</span><span class="op">)</span>, <span class="st">")"</span><span class="op">)</span></span>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<p>Note on specific arguments:</p>
 <ul>
 <li>
-<code>links</code>: The link function of each dpar. <code>mu</code>
-is required. The other dpars are always part of the model. When the dpar
-is not included in a segment, they use identity-link, e.g.,
-<code>sigma_1</code> is the scale itself. With a formula, e.g.,
-<code>sigma(1 + x)</code>, their link applies, so
-<code>sigma_Intercept_1</code> is the log-scale.</li>
-<li>
-<code>jags$likelihood</code>: Returns the JAGS code for one
-observation. <code>context$y</code> is the response and
-<code>context$dpar("sigma")</code> is <code>sigma</code> on its response
-scale. JAGS’s <code><a href="https://rdrr.io/r/stats/TDist.html" class="external-link">dt()</a></code> takes the precision <span class="math inline">1/\sigma^2</span>, not the scale.</li>
+<code>links</code>: The link function of each dpar. See info-box
+below when it applies.</li>
 <li>
 <code>lower</code>: The lower bounds of <code>sigma</code> and
 <code>nu</code>. Priors on the constant <code>sigma_1</code> and
-<code>nu_1</code> are truncated to these bounds. <code>lower</code> does
-not apply to dpars included in a formula, where the link function sets
-the bounds instead. For example, the log link of <code>nu(1 + x)</code>
-ensures <code>nu &gt; 0</code>, but not <code>nu &gt; 1</code>.</li>
+<code>nu_1</code> are truncated to these bounds. See info-box below on
+when it applies</li>
+<li>
+<code>jags$likelihood</code>: Returns the JAGS code for one
+observation. <code>context$y</code> is the response variable name and
+<code>context$dpar("sigma")</code> is <code>sigma</code> on its response
+scale. JAGS’s <code><a href="https://rdrr.io/r/stats/TDist.html" class="external-link">dt()</a></code> takes the precision <span class="math inline">1/\sigma^2</span>, not the scale.</li>
 </ul>
 <div class="tip">
-<p><strong>Tip on <code>lower</code>:</strong> <code>lower</code> only
-applies to identity-links, not other link functions where the link
-function instead has an inherent <code>lower</code>. <code>mcp</code>
-(and <code>brms</code>) use <em>identity-links</em> for dpars not
-explicitly mentioned in the formula. So <code>y ~ 1 + x</code> has
-identity-link on <code>sigma</code> whereas
-<code>y ~ 1 + x + sigma(1)</code> has log-link.</p>
+<p><strong>When <code>links</code> and <code>lower</code>
+apply:</strong> It matters whether a dpar is explicitly included in the
+model formulas (e.g., <code>y ~ 1 + sigma(1) + nu(0 + x))</code>) or not
+(e.g., <code>y ~1</code>). Non-mu <code>links</code> only apply when the
+dpar is included - otherwise <code>identity</code> is used, cf. what
+brms does. Conversely, <code>lower</code> only applies to priors on
+non-included (constant) dpars, e.g., <code>sigma_1</code>.</p>
 </div>
 </div>
 <div class="section level3">
 <h3 id="priors-for-custom-families">Priors for custom families<a class="anchor" aria-label="anchor" href="#priors-for-custom-families"></a>
 </h3>
-<p>The minimal family has no default priors, so <code>mcp</code> asks
-for them:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">model_t</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<p>Let’s define a model, simulate some data, and fit it using our
+<code>t</code> family. This first attempt will fail because the minimal
+family has no default priors:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># The change point model</span></span>
+<span><span class="va">model_t</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="va">y</span> <span class="op">~</span> <span class="fl">1</span>,     <span class="co"># Plateau</span></span>
 <span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">x</span>    <span class="co"># Joined slope</span></span>
 <span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Simulate some data</span></span>
+<span><span class="va">data_t</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">100</span><span class="op">)</span></span>
+<span><span class="va">data_t</span><span class="op">$</span><span class="va">y</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">data_t</span><span class="op">$</span><span class="va">x</span> <span class="op">&lt;</span> <span class="fl">50</span>, <span class="fl">10</span>, <span class="fl">10</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="op">(</span><span class="va">data_t</span><span class="op">$</span><span class="va">x</span> <span class="op">-</span> <span class="fl">50</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/TDist.html" class="external-link">rt</a></span><span class="op">(</span><span class="fl">100</span>, df <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Fit it</span></span>
 <span><span class="va">fit</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_t</span>, data <span class="op">=</span> <span class="va">data_t</span>, family <span class="op">=</span> <span class="va">student</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
 <span><span class="co">## <span style="color: #BBBB00;">!</span> family = student() has no default prior for `Intercept_1` and `x_2` and `nu_1` and `sigma_1`. Specify it in `prior`, e.g., `prior = list(Intercept_1 = "dnorm(0, 10)")`.</span></span></code></pre>
 <p>We run <code><a href="../reference/mcp.html">mcp()</a></code> with explicit priors:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prior_t</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Intercept_1 <span class="op">=</span> <span class="st">"dnorm(0, 20)"</span>,</span>
 <span>  x_2 <span class="op">=</span> <span class="st">"dnorm(0, 2)"</span>,</span>
 <span>  sigma_1 <span class="op">=</span> <span class="st">"dt(0, 5, 3)"</span>,</span>
-<span>  nu_1 <span class="op">=</span> <span class="st">"dgamma(2, 0.1)"</span></span>
+<span>  nu_1 <span class="op">=</span> <span class="st">"dgamma(2, 0.1) T(1, )"</span>  <span class="co"># brms default prior</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">fit_t</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_t</span>, data <span class="op">=</span> <span class="va">data_t</span>, family <span class="op">=</span> <span class="va">student</span>, prior <span class="op">=</span> <span class="va">prior_t</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/summary.mcpfit.html">summary</a></span><span class="op">(</span><span class="va">fit_t</span><span class="op">)</span></span></code></pre></div>
@@ -221,10 +224,11 @@ for them:</p>
 <span><span class="co">##  x_2          0.546 0.028  0.495  0.602 1.00      566     1241</span></span>
 <span><span class="co">##  sigma_1      1.88  0.25   1.42   2.41  1.00     1757     2670</span></span>
 <span><span class="co">##  nu_1         3.7   1.5    1.9    7.5   1.00     1728     2085</span></span></code></pre>
-<p>Violá, we have just fitted a t-regression with change points. We can
+<p>Voilà, we have just fitted a t-regression with change points. We can
 now verify that the priors of <code>sigma_1</code> and <code>nu_1</code>
-were truncated to the bounds in <code>lower</code>:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+were truncated to the bounds in <code>lower</code> via the JAGS
+<code>"T(lower, upper)"</code> syntax:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/prior_summary.html">prior_summary</a></span><span class="op">(</span><span class="va">fit_t</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #949494;"># A tibble: 5 × 5</span></span></span>
 <span><span class="co">##   parameter   segment dpar  prior                 bounds           </span></span>
@@ -236,19 +240,19 @@ were truncated to the bounds in <code>lower</code>:</p>
 <span><span class="co">## <span style="color: #BCBCBC;">5</span> nu_1              1 nu    dgamma(2, 0.1) T(1, ) [1, Inf]</span></span></code></pre>
 </div>
 <div class="section level3">
-<h3 id="the-complete-family">The complete family<a class="anchor" aria-label="anchor" href="#the-complete-family"></a>
+<h3 id="the-complete-t-family">The complete t family<a class="anchor" aria-label="anchor" href="#the-complete-t-family"></a>
 </h3>
 <p>Methods that need additional R functions raise an error if they are
 missing. For example, <code><a href="../reference/execute-mcp-model.html">fitted()</a></code> needs the expected response
 (<code>r$epred</code>) and <code><a href="../reference/execute-mcp-model.html">predict()</a></code> needs random draws
 (<code>r$simulate</code>). Let’s add these, so we have the complete
 family:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">student</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcpfamily.html">mcpfamily</a></span><span class="op">(</span></span>
 <span>  <span class="co"># Minimally required (same as above)</span></span>
 <span>  family <span class="op">=</span> <span class="st">"student"</span>,</span>
 <span>  links <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="st">"identity"</span>, sigma <span class="op">=</span> <span class="st">"log"</span>, nu <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,</span>
-<span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="fl">0</span>, nu <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,  <span class="co"># Only applies for non-included terms. See tip-box above.</span></span>
+<span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="fl">0</span>, nu <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,  <span class="co"># Only applies for non-included dpars. See tip-box above.</span></span>
 <span></span>
 <span>  <span class="co"># JAGS code</span></span>
 <span>  jags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>likelihood <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">context</span><span class="op">)</span> <span class="op">{</span></span>
@@ -294,31 +298,29 @@ transformations in R and JAGS for the GARMA recurrence, before applying
 the link function. Here, the identity.</p>
 <div class="tip">
 <p><strong>Tip:</strong> The default priors for <code>mu</code> and
-<code>sigma</code> above are similar to those for the Gaussian family,
-but use <code>sd(.y)</code> for the constant <code>sigma</code> prior
-instead of <code>max(2.5, round(mad(.y), 1))</code>. To reuse the
-Gaussian defaults exactly, including group-level SD priors, start with
-<code>default_prior = family(demo_fit)$default_prior</code> and add the
-prior for <code>nu</code>. The <a href="#auxiliary-response-columns-a-meta-regression-example">meta-regression
+<code>sigma</code> above are almost identical to those for the Gaussian
+family. To reuse the Gaussian defaults exactly, start with
+<code>default_prior = as_mcpfamily(gaussian())$default_prior</code> and
+add a row for the <code>nu</code> prior. The <a href="#auxiliary-response-columns-a-meta-regression-example">meta-regression
 example</a> below reuses priors this way. The <a href="../articles/default_priors.html">default priors</a> of the
 built-in families are good starting points when building custom
 families.</p>
 </div>
-<p>Each default prior applies to one <code>dpar</code> and
-<code>par_type</code>: intercepts (<code>"Intercept"</code>),
-coefficients of categorical predictors (<code>"dummy"</code>), and other
-coefficients (<code>"slope"</code>), as listed by
-<code>mcp_pars(fit)</code>. <code>condition</code> selects priors for
-dpars not explicitly included (<code>"not_included"</code>) or
-explicitly included (<code>"included"</code>) in any formula, e.g.,
-<code>sigma_1</code> vs. <code>sigma_Intercept_1</code> in
-<code>sigma(1)</code>. Priors use the syntax of
-<code>mcp(..., prior)</code>, where <code>.y</code> is the response and
-<code>predictor_scale()</code> is the SD of the predictor of each
-coefficient.</p>
+<p>You can define default priors for each combination of
+<code>dpar</code>, <code>par_type</code>, and <code>condition</code>:
+intercepts (<code>"Intercept"</code>), coefficients of categorical
+predictors (<code>"dummy"</code>), and other coefficients
+(<code>"slope"</code>), as listed by <code>mcp_pars(fit)</code>.
+<code>condition</code> selects priors for dpars not explicitly included
+(<code>"not_included"</code>) or explicitly included
+(<code>"included"</code>) in any formula, e.g., <code>sigma_1</code>
+vs. <code>sigma_Intercept_1</code> in <code>sigma(1)</code>. Priors use
+the syntax of <code>mcp(..., prior)</code>, where <code>.y</code> is the
+response and <code>predictor_scale()</code> is the SD of the predictor
+of each coefficient.</p>
 <p>Now we can plot fitted curves, check predictions, and everything
 else:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model_t2</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="va">y</span> <span class="op">~</span> <span class="fl">1</span>,</span>
 <span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/sigma.html" class="external-link">sigma</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>  <span class="co"># Joined slope; change scale (models sigma with log-link)</span></span>
@@ -329,11 +331,11 @@ else:</p>
 <span></span>
 <span><span class="co"># Plot and predict</span></span>
 <span><span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_t2</span>, interval <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fitted"</span>, <span class="st">"predict"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="custom_families_files/figure-html/unnamed-chunk-8-1.png" class="r-plt" alt="" width="700"></p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<p><img src="custom_families_files/figure-html/unnamed-chunk-7-1.png" class="r-plt" alt="" width="700"></p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Posterior predictive check</span></span>
 <span><span class="fu"><a href="../reference/pp_check.html">pp_check</a></span><span class="op">(</span><span class="va">fit_t2</span><span class="op">)</span></span></code></pre></div>
-<p><img src="custom_families_files/figure-html/unnamed-chunk-8-2.png" class="r-plt" alt="" width="700"></p>
+<p><img src="custom_families_files/figure-html/unnamed-chunk-7-2.png" class="r-plt" alt="" width="700"></p>
 </div>
 </div>
 <div class="section level2">
@@ -416,129 +418,35 @@ JAGS-R consistency check.</td>
 </div>
 </div>
 <div class="section level2">
-<h2 id="custom-likelihood-and-weights-gumbel-with-change-point">Custom likelihood and weights: Gumbel with change point<a class="anchor" aria-label="anchor" href="#custom-likelihood-and-weights-gumbel-with-change-point"></a>
-</h2>
-<p>For distributions that JAGS does not have, pass the negative
-log-density of the response as a string to
-<code>context$zeros_trick()</code>. This uses the “zeros trick”: an
-observed 0 from a Poisson distribution with mean <span class="math inline">\phi</span> has log-likelihood <span class="math inline">-\phi</span>, so setting <span class="math inline">\phi</span> to the negative log-density adds the
-log-density to the model.</p>
-<p>For example, the right-skewed Gumbel distribution has the negative
-log-density <span class="math inline">\log\sigma + z + e^{-z}</span>
-where <span class="math inline">z = (y - \mu) / \sigma</span>:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">gumbel</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcpfamily.html">mcpfamily</a></span><span class="op">(</span></span>
-<span>  family <span class="op">=</span> <span class="st">"gumbel"</span>,</span>
-<span>  links <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="st">"identity"</span>, sigma <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,</span>
-<span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,  <span class="co"># Only applies for non-included terms. See tip-box for t-example.</span></span>
-<span></span>
-<span>  <span class="co"># JAGS code</span></span>
-<span>  jags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>likelihood <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">context</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="va">z</span> <span class="op">=</span> <span class="va">context</span><span class="op">$</span><span class="fu">local</span><span class="op">(</span><span class="st">"z"</span><span class="op">)</span>  <span class="co"># Define intermediate node</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>      <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">z</span>, <span class="st">" = ("</span>, <span class="va">context</span><span class="op">$</span><span class="va">y</span>, <span class="st">" - "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"mu"</span><span class="op">)</span>, <span class="st">") / "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"sigma"</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>      <span class="va">context</span><span class="op">$</span><span class="fu">zeros_trick</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"log("</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"sigma"</span><span class="op">)</span>, <span class="st">") + "</span>, <span class="va">z</span>, <span class="st">" + exp(-"</span>, <span class="va">z</span>, <span class="st">") + 100"</span><span class="op">)</span><span class="op">)</span></span>
-<span>    <span class="op">)</span></span>
-<span>  <span class="op">}</span><span class="op">)</span>,</span>
-<span></span>
-<span>  <span class="co"># R functions for post-processing</span></span>
-<span>  r <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>    log_lik <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span>, <span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
-<span>      <span class="va">z</span> <span class="op">=</span> <span class="op">(</span><span class="va">y</span> <span class="op">-</span> <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span><span class="op">)</span> <span class="op">/</span> <span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span></span>
-<span>      <span class="op">-</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span><span class="op">)</span> <span class="op">+</span> <span class="va">z</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">z</span><span class="op">)</span><span class="op">)</span>  <span class="co"># Negative log-density for zero-trick</span></span>
-<span>    <span class="op">}</span>,</span>
-<span></span>
-<span>    <span class="co"># Functions to enable more mcp post-processing</span></span>
-<span>    epred <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">digamma</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span>,</span>
-<span>    simulate <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span> <span class="op">-</span> <span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>    variance <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="va">pi</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">6</span> <span class="op">*</span> <span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span><span class="op">^</span><span class="fl">2</span></span>
-<span>  <span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p><code>context$local("z")</code> names a node for the intermediate
-value, and the likelihood returns one string per line. The resulting
-JAGS code is (<code>response_observed_</code> is 0 when sampling the
-prior):</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">z_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">=</span> <span class="op">(</span><span class="va">y</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">-</span> <span class="va">mu_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span> <span class="op">/</span> <span class="va">sigma_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span></span>
-<span><span class="va">likelihood_phi_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">=</span> <span class="va">response_observed_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">*</span> <span class="va">w</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">*</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">sigma_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span> <span class="op">+</span> <span class="va">z_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">z_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span> <span class="op">+</span> <span class="fl">100</span><span class="op">)</span></span>
-<span><span class="va">likelihood_zero_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">dpois</a></span><span class="op">(</span><span class="va">likelihood_phi_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
-<p><span class="math inline">\phi</span> must be non-negative, so we add
-a constant (100). This multiplies the likelihood by a constant, so the
-posterior is unchanged. Because the response is now data rather than a
-node in JAGS, missing responses are not supported.</p>
-<p><code>context$zeros_trick()</code> also applies weights, so this
-family supports <code>y | weights(w)</code>. <code>mcp</code> applies
-the weights to <code>r$log_lik</code> too. Without the zeros trick, a
-family supports weights only if <code>jags$likelihood</code> uses
-<code>context$aux("weights", "1")</code>, which returns <code>"1"</code>
-when the model has no weights. Let’s down-weight every other
-observation:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Update data with weights</span></span>
-<span><span class="va">data_gumbel</span> <span class="op">=</span> <span class="va">data_t</span></span>
-<span><span class="va">data_gumbel</span><span class="op">$</span><span class="va">w</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span>, length.out <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">data_gumbel</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">model_gumbel</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="va">y</span> <span class="op">|</span> <span class="fu"><a href="https://rdrr.io/r/stats/weights.html" class="external-link">weights</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>,  <span class="co"># Plateau</span></span>
-<span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">x</span>              <span class="co"># Joined slope</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">fit_gumbel</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_gumbel</span>, data <span class="op">=</span> <span class="va">data_gumbel</span>, family <span class="op">=</span> <span class="va">gumbel</span>, prior <span class="op">=</span> <span class="va">prior_t</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Intercept_1"</span>, <span class="st">"x_2"</span>, <span class="st">"sigma_1"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/summary.mcpfit.html">summary</a></span><span class="op">(</span><span class="va">fit_gumbel</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## Family: gumbel</span></span>
-<span><span class="co">## Links: mu = identity; sigma = identity</span></span>
-<span><span class="co">## Draws: 9000 (3 chains with iter = 3000)</span></span>
-<span><span class="co">## Segments:</span></span>
-<span><span class="co">##   1: y | weights(w) ~ 1</span></span>
-<span><span class="co">##   2: ~ 0 + x</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Change point parameters:</span></span>
-<span><span class="co">##    parameter   mean    sd  lower  upper rhat ess_bulk ess_tail</span></span>
-<span><span class="co">##  cp_1        52.5   1.8   48.9   56.3   1.01      473      897</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Population-level parameters:</span></span>
-<span><span class="co">##    parameter   mean    sd  lower  upper rhat ess_bulk ess_tail</span></span>
-<span><span class="co">##  Intercept_1  8.96  0.39   8.18   9.73  1.00     1044     2298</span></span>
-<span><span class="co">##  x_2          0.544 0.031  0.487  0.609 1.00      552      979</span></span>
-<span><span class="co">##  sigma_1      2.27  0.21   1.90   2.71  1.00     3226     4000</span></span></code></pre>
-<p><code>plot(fit)</code> scales the area of the data points by their
-weights.</p>
-</div>
-<div class="section level2">
-<h2 id="auxiliary-response-columns-meta-regression-with-change-point">Auxiliary response columns: meta-regression with change point<a class="anchor" aria-label="anchor" href="#auxiliary-response-columns-meta-regression-with-change-point"></a>
+<h2 id="meta-regression-with-change-point---family-with-auxiliary-response-columns">Meta-regression with change point - family with auxiliary response
+columns<a class="anchor" aria-label="anchor" href="#meta-regression-with-change-point---family-with-auxiliary-response-columns"></a>
 </h2>
 <p>A random-effects meta-analysis pools effect sizes <span class="math inline">y_i</span> with known standard errors <span class="math inline">s_i</span> from many studies. The true effects vary
 between studies with SD <span class="math inline">\tau</span>, so <span class="math inline">y_i \sim N(\mu_i, \sqrt{\tau^2 + s_i^2})</span>.
 This is <code>y | se(s, sigma = TRUE)</code> in <a href="https://paulbuerkner.com/brms/reference/addition-terms.html" class="external-link"><code>brms</code></a>.
-With a change point, we can ask whether the effect size changed at some
-publication year:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">studies</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>year <span class="op">=</span> <span class="fl">1990</span><span class="op">:</span><span class="fl">2025</span><span class="op">)</span></span>
-<span><span class="va">studies</span><span class="op">$</span><span class="va">s</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">studies</span><span class="op">)</span>, <span class="fl">0.05</span>, <span class="fl">0.3</span><span class="op">)</span></span>
-<span><span class="va">studies</span><span class="op">$</span><span class="va">y</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">studies</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">studies</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;</span> <span class="fl">2012</span>, <span class="fl">0.5</span>, <span class="fl">0.15</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">0.1</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">studies</span><span class="op">$</span><span class="va">s</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The family adds the <code>se()</code> column and the <code>tau</code>
+The family adds the <code>se()</code> column and the <code>tau</code>
 dpar, and reuses the <code>mu</code> priors of the Student-t family:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">meta</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcpfamily.html">mcpfamily</a></span><span class="op">(</span></span>
 <span>  family <span class="op">=</span> <span class="st">"meta"</span>,</span>
 <span>  links <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="st">"identity"</span>, tau <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,</span>
 <span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>tau <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,  <span class="co"># See tip-box for t-example</span></span>
 <span></span>
-<span>  <span class="co"># JAGS code</span></span>
+<span>  <span class="co"># JAGS code, adding `tau^2` to variance</span></span>
 <span>  jags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>likelihood <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">context</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">context</span><span class="op">$</span><span class="va">y</span>, <span class="st">" ~ dnorm("</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"mu"</span><span class="op">)</span>, <span class="st">", 1 / ("</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"tau"</span><span class="op">)</span>, <span class="st">"^2 + "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">aux</span><span class="op">(</span><span class="st">"se"</span><span class="op">)</span>, <span class="st">"^2))"</span><span class="op">)</span></span>
 <span>  <span class="op">}</span><span class="op">)</span>,</span>
 <span></span>
-<span>  <span class="co"># R functions for post-processing</span></span>
+<span>  <span class="co"># R functions for post-processing, adding `tau^2` to variance</span></span>
 <span>  r <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>    log_lik <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span>, <span class="va">data</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span>, <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">dpars</span><span class="op">$</span><span class="va">tau</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">data</span><span class="op">$</span><span class="va">se</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span>, log <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>    epred <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span>,</span>
 <span>    simulate <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span>, <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">dpars</span><span class="op">$</span><span class="va">tau</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">data</span><span class="op">$</span><span class="va">se</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="op">)</span>,</span>
 <span></span>
-<span>  <span class="co"># Note: you can reuse objects from other mcpfamilies</span></span>
+<span>  <span class="co"># Set prior, copying priors from other `mcpfamily`</span></span>
 <span>  default_prior <span class="op">=</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">student</span><span class="op">$</span><span class="va">default_prior</span>, <span class="va">dpar</span> <span class="op">==</span> <span class="st">"mu"</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">student</span><span class="op">$</span><span class="va">default_prior</span>, <span class="va">dpar</span> <span class="op">==</span> <span class="st">"mu"</span><span class="op">)</span>,  <span class="co"># Copy prior</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>dpar <span class="op">=</span> <span class="st">"tau"</span>, par_type <span class="op">=</span> <span class="st">"Intercept"</span>, prior <span class="op">=</span> <span class="st">"dnorm(0, sd(.y)) T(0, )"</span>, condition <span class="op">=</span> <span class="st">"not_included"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span>,</span>
 <span>  response <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -546,6 +454,7 @@ dpar, and reuses the <code>mu</code> priors of the Student-t family:</p>
 <span>  <span class="op">)</span>,</span>
 <span>  glm_family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<p>Notes on specific settings:</p>
 <ul>
 <li>
 <strong>Auxiliary response columns</strong>: Built-in families use
@@ -556,8 +465,11 @@ dpar, and reuses the <code>mu</code> priors of the Student-t family:</p>
 <code>"epred"</code>, <code>"log_lik"</code>, <code>"simulate"</code>,
 and/or <code>"garma"</code>.</li>
 <li>
-<strong>Reuse</strong>: Parts of other families can be reused, e.g.,
-<code>student$default_prior</code> or <code>student$r</code>.</li>
+<strong>Copying from other mcpfamily</strong>: Parts of other
+families can be reused, e.g., <code>student$default_prior</code> or
+<code>student$r</code>. To change just a few parts of a family, use
+<code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> as in the <a href="#censored-regression-with-change-point---modifying-a-family">censored
+regression example</a> below.</li>
 <li>
 <strong>Initial values</strong>: <code>glm_family</code> lets
 <code>mcp</code> find initial change points by fitting the
@@ -565,38 +477,54 @@ and/or <code>"garma"</code>.</li>
 models with weights or AR/MA terms. Otherwise, initial change points are
 equally spaced.</li>
 </ul>
-<p>The auxiliary column is included in the formula like
-<code><a href="https://rdrr.io/r/stats/weights.html" class="external-link">weights()</a></code>:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">model_meta</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="va">y</span> <span class="op">|</span> <span class="fu">se</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>,  <span class="co"># Effect size before</span></span>
-<span>  <span class="op">~</span> <span class="fl">1</span>             <span class="co"># Effect size after</span></span>
+<p>Now let’s define a model and simulate data from it. We can ask
+whether the effect size changed at some publication year:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Change point model</span></span>
+<span><span class="va">model_meta</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="va">y</span> <span class="op">|</span> <span class="fu">se</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>,  <span class="co"># Plateau</span></span>
+<span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">year</span>      <span class="co"># Joined slope</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">fit_meta</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_meta</span>, data <span class="op">=</span> <span class="va">studies</span>, family <span class="op">=</span> <span class="va">meta</span>, par_x <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Simulate with tau = 0.3</span></span>
+<span><span class="va">studies</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>year <span class="op">=</span> <span class="fl">1980</span><span class="op">:</span><span class="fl">2025</span><span class="op">)</span></span>
+<span><span class="va">studies</span><span class="op">$</span><span class="va">s</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">studies</span><span class="op">)</span>, <span class="fl">0.1</span>, <span class="fl">1.0</span><span class="op">)</span></span>
+<span><span class="va">studies</span><span class="op">$</span><span class="va">y</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">studies</span><span class="op">)</span>, </span>
+<span>  mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span></span>
+<span>    <span class="va">studies</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;</span> <span class="fl">2005</span>,  <span class="co"># cp_1 = 2005</span></span>
+<span>    yes <span class="op">=</span> <span class="fl">0.5</span>,  <span class="co"># Intercept_1 = 0.5 (Plateau)</span></span>
+<span>    no  <span class="op">=</span> <span class="fl">0.5</span> <span class="op">+</span> <span class="fl">0.2</span> <span class="op">*</span> <span class="op">(</span><span class="va">studies</span><span class="op">$</span><span class="va">year</span> <span class="op">-</span> <span class="fl">2005</span><span class="op">)</span>  <span class="co"># year_2 = 0.2 (joined slope)</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  sd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">0.3</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">studies</span><span class="op">$</span><span class="va">s</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span>  <span class="co"># tau = 0.3 (heterogeneity)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Now let’s fit this meta-regression:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_meta</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_meta</span>, data <span class="op">=</span> <span class="va">studies</span>, family <span class="op">=</span> <span class="va">meta</span>, par_x <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/summary.mcpfit.html">summary</a></span><span class="op">(</span><span class="va">fit_meta</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Family: meta</span></span>
 <span><span class="co">## Links: mu = identity; tau = identity</span></span>
 <span><span class="co">## Draws: 9000 (3 chains with iter = 3000)</span></span>
 <span><span class="co">## Segments:</span></span>
 <span><span class="co">##   1: y | se(s) ~ 1</span></span>
-<span><span class="co">##   2: ~ 1</span></span>
+<span><span class="co">##   2: ~ 0 + year</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Change point parameters:</span></span>
 <span><span class="co">##    parameter     mean    sd    lower    upper rhat ess_bulk ess_tail</span></span>
-<span><span class="co">##  cp_1        2011.8   1.0   2010.0   2013.8   1.00     3500     3163</span></span>
+<span><span class="co">##  cp_1        2003.9   1.5   2001.2   2007.4   1.00     2682     2384</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## Population-level parameters:</span></span>
 <span><span class="co">##    parameter     mean    sd    lower    upper rhat ess_bulk ess_tail</span></span>
-<span><span class="co">##  Intercept_1    0.529 0.037    0.456    0.603 1.00     7616     7557</span></span>
-<span><span class="co">##  Intercept_2    0.219 0.048    0.124    0.317 1.00     6364     6694</span></span>
-<span><span class="co">##  tau_1          0.087 0.032    0.027    0.156 1.00     4581     4444</span></span></code></pre>
+<span><span class="co">##  Intercept_1    0.56  0.11     0.35     0.79  1.00     4365     5389</span></span>
+<span><span class="co">##  year_2         0.177 0.021    0.141    0.223 1.00     3561     3429</span></span>
+<span><span class="co">##  tau_1          0.305 0.084    0.163    0.494 1.00     3833     3603</span></span></code></pre>
 <p><code><a href="../reference/plot.mcpfit.html">plot()</a></code> returns a <code>ggplot</code>, so we can scale
 the area of each study by its precision <span class="math inline">1/s_i^2</span>, as in a forest plot:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gg</span> <span class="op">=</span> <span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_meta</span><span class="op">)</span></span>
 <span><span class="va">gg</span><span class="op">$</span><span class="va">layers</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">mapping</span> <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>size <span class="op">=</span> <span class="fl">1</span> <span class="op">/</span> <span class="va">s</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span>  <span class="co"># The first layer is the data points</span></span>
 <span><span class="va">gg</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_size.html" class="external-link">scale_size_area</a></span><span class="op">(</span>max_size <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
-<p><img src="custom_families_files/figure-html/unnamed-chunk-14-1.png" class="r-plt" alt="" width="700"></p>
+<p><img src="custom_families_files/figure-html/unnamed-chunk-11-1.png" class="r-plt" alt="" width="700"></p>
 <p>Add <code>tau(1)</code> to the second segment to let the
 between-study heterogeneity change too. For a fixed-effect
 meta-analysis, fix it to (almost) zero:
@@ -604,6 +532,259 @@ meta-analysis, fix it to (almost) zero:
 <p>See <code><a href="../reference/mcpfamily.html">?mcpfamily</a></code> for more options, e.g.,
 <code>response = list(is_discrete = TRUE)</code> for integer-valued
 responses.</p>
+</div>
+<div class="section level2">
+<h2 id="survival-with-change-point---family-with-custom-likelihood">Survival with change point - family with custom likelihood<a class="anchor" aria-label="anchor" href="#survival-with-change-point---family-with-custom-likelihood"></a>
+</h2>
+<div class="warning">
+<p><strong>OBS:</strong> Please think critically about the example
+below. I am still learning survival analysis and used AI to generate
+this example initially. I have worked through it to the best of my
+abilities, but the risk of errors is higher than for other parts of this
+documentation. <em>- Jonas Lindeløv (mcp developer)</em></p>
+</div>
+<p>Consider a study that enrolls 120 patients aged 20-80 years and
+follows them for up to 15 years. <code>age</code> is the age at
+enrollment and <code>eventtime</code> is the number of years from
+enrollment until the event (e.g., death). The clock starts at
+enrollment, so <code>age</code> is a fixed covariate for each patient.
+Patients without an event within the 15 years are right-censored: we
+only know that their event happens after 15 years. The mean survival
+time is constant for patients enrolled before age 50 and then declines
+with age.</p>
+<p>The mcp model is:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model_surv</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="va">eventtime</span> <span class="op">|</span> <span class="fu">cens</span><span class="op">(</span><span class="va">censored</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>,  <span class="co"># Plateau</span></span>
+<span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">age</span>                        <span class="co"># Joined slope (log scale)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">prior_surv</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Intercept_1 <span class="op">=</span> <span class="st">"dnorm(0, 3)"</span>, age_2 <span class="op">=</span> <span class="st">"dnorm(0, 0.2)"</span>, shape_1 <span class="op">=</span> <span class="st">"dgamma(2, 1)"</span><span class="op">)</span></span></code></pre></div>
+<p>Let’s simulate the data for this model:</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">surv</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">120</span>, <span class="fl">20</span>, <span class="fl">80</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">mean_time</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">surv</span><span class="op">$</span><span class="va">age</span> <span class="op">&lt;</span> <span class="fl">50</span>, <span class="fl">2.8</span>, <span class="fl">2.8</span> <span class="op">-</span> <span class="fl">0.06</span> <span class="op">*</span> <span class="op">(</span><span class="va">surv</span><span class="op">$</span><span class="va">age</span> <span class="op">-</span> <span class="fl">50</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>  <span class="co"># Intercept_1 = 2.8, age_2 = -0.06, cp_1 = 50 (log scale)</span></span>
+<span><span class="va">time</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Weibull.html" class="external-link">rweibull</a></span><span class="op">(</span><span class="fl">120</span>, shape <span class="op">=</span> <span class="fl">2</span>, scale <span class="op">=</span> <span class="va">mean_time</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">gamma</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="fl">1</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span>  <span class="co"># shape = 2</span></span>
+<span><span class="va">surv</span><span class="op">$</span><span class="va">censored</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">time</span> <span class="op">&gt;</span> <span class="fl">15</span><span class="op">)</span>  <span class="co"># 1 = right-censored, 0 = event</span></span>
+<span><span class="va">surv</span><span class="op">$</span><span class="va">eventtime</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmin</a></span><span class="op">(</span><span class="va">time</span>, <span class="fl">15</span><span class="op">)</span>  <span class="co"># Years until event or end of follow-up</span></span></code></pre></div>
+<p>Here is a Weibull family where <code>mu</code> is the mean survival
+time, as in <code><a href="https://paulbuerkner.com/brms/reference/brmsfamily.html" class="external-link">brms::weibull()</a></code>. An event at time <span class="math inline">t</span> contributes the log-density <span class="math inline">\log f(t)</span> and a censored observation
+contributes the log-survival <span class="math inline">\log S(t) =
+-(t/s)^k</span>, where <span class="math inline">s</span> is the scale
+and <span class="math inline">k</span> the shape:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">weibull</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcpfamily.html">mcpfamily</a></span><span class="op">(</span></span>
+<span>  family <span class="op">=</span> <span class="st">"weibull"</span>,</span>
+<span>  links <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu <span class="op">=</span> <span class="st">"log"</span>, shape <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,</span>
+<span>  lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,  <span class="co"># See tip-box for t-example</span></span>
+<span></span>
+<span>  <span class="co"># JAGS code: -log S(t) for all observations, minus log hazard for events</span></span>
+<span>  jags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>likelihood <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">context</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">t</span> <span class="op">=</span> <span class="va">context</span><span class="op">$</span><span class="va">y</span></span>
+<span>    <span class="va">k</span> <span class="op">=</span> <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"shape"</span><span class="op">)</span></span>
+<span>    <span class="va">s</span> <span class="op">=</span> <span class="va">context</span><span class="op">$</span><span class="fu">local</span><span class="op">(</span><span class="st">"scale"</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">s</span>, <span class="st">" = "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"mu"</span><span class="op">)</span>, <span class="st">" / exp(loggam(1 + 1 / "</span>, <span class="va">k</span>, <span class="st">"))"</span><span class="op">)</span>,</span>
+<span>      <span class="va">context</span><span class="op">$</span><span class="fu">zeros_trick</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"("</span>, <span class="va">t</span>, <span class="st">" / "</span>, <span class="va">s</span>, <span class="st">")^"</span>, <span class="va">k</span>, <span class="st">" - (1 - "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">aux</span><span class="op">(</span><span class="st">"cens"</span><span class="op">)</span>, <span class="st">") * (log("</span>, <span class="va">k</span>, <span class="st">") + ("</span>, <span class="va">k</span>, <span class="st">" - 1) * log("</span>, <span class="va">t</span>, <span class="st">") - "</span>, <span class="va">k</span>, <span class="st">" * log("</span>, <span class="va">s</span>, <span class="st">")) + 100"</span><span class="op">)</span><span class="op">)</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">}</span><span class="op">)</span>,</span>
+<span></span>
+<span>  <span class="co"># R functions for post-processing</span></span>
+<span>  r <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    log_lik <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span>, <span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
+<span>      <span class="va">scale</span> <span class="op">=</span> <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">gamma</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="fl">1</span> <span class="op">/</span> <span class="va">dpars</span><span class="op">$</span><span class="va">shape</span><span class="op">)</span></span>
+<span>      <span class="va">data</span><span class="op">$</span><span class="va">cens</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Weibull.html" class="external-link">pweibull</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">shape</span>, <span class="va">scale</span>, lower.tail <span class="op">=</span> <span class="cn">FALSE</span>, log.p <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">data</span><span class="op">$</span><span class="va">cens</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Weibull.html" class="external-link">dweibull</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">shape</span>, <span class="va">scale</span>, log <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>    <span class="op">}</span>,</span>
+<span>    epred <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span>,</span>
+<span>    simulate <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">dpars</span>, <span class="va">data</span>, <span class="va">rate</span> <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Weibull.html" class="external-link">rweibull</a></span><span class="op">(</span><span class="va">n</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">shape</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">gamma</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="fl">1</span> <span class="op">/</span> <span class="va">dpars</span><span class="op">$</span><span class="va">shape</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  response <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    auxiliary <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>cens <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>required <span class="op">=</span> <span class="cn">TRUE</span>, operations <span class="op">=</span> <span class="st">"log_lik"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Like in <code>brms</code>, <code>cens()</code> takes 1 for
+right-censored and 0 for observed events. Note that the
+<code>status</code> column of <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv()</a></code> is the
+reverse: 1 is an event.</p>
+<p>JAGS has no censored Weibull likelihood, so we pass the negative
+log-likelihood of each observation as a string to
+<code>context$zeros_trick()</code>. This uses the “zeros trick”: an
+observed 0 from a Poisson distribution with mean <span class="math inline">\phi</span> has log-likelihood <span class="math inline">-\phi</span>, so setting <span class="math inline">\phi</span> to the negative log-likelihood adds the
+log-likelihood to the model. <span class="math inline">\phi</span> must
+be non-negative, so we add a constant (100). This multiplies the
+likelihood by a constant, so the posterior is unchanged.
+<code>context$local("scale")</code> names a node for an intermediate
+value, and the likelihood returns one string per line. The resulting
+JAGS code is (<code>response_observed_</code> is 0 when sampling the
+prior):</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">scale_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">=</span> <span class="va">mu_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu">loggam</span><span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="fl">1</span> <span class="op">/</span> <span class="va">shape_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">likelihood_phi_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">=</span> <span class="va">response_observed_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">*</span> <span class="op">(</span><span class="op">(</span><span class="va">eventtime</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">/</span> <span class="va">scale_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="va">shape_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">-</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">censored</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span> <span class="op">*</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">shape_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">shape_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">eventtime</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span> <span class="op">-</span> <span class="va">shape_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">scale_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">100</span><span class="op">)</span></span>
+<span><span class="va">likelihood_zero_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">dpois</a></span><span class="op">(</span><span class="va">likelihood_phi_</span><span class="op">[</span><span class="va">i_</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<p>Because the response is now data rather than a node in JAGS, missing
+responses are not supported.</p>
+<p><code>context$zeros_trick()</code> also applies weights, so this
+family supports <code>eventtime | cens(censored) + weights(w)</code>.
+<code>mcp</code> applies the weights to <code>r$log_lik</code> too.
+Without the zeros trick, a family supports weights only if
+<code>jags$likelihood</code> uses
+<code>context$aux("weights", "1")</code>, which returns <code>"1"</code>
+when the model has no weights. Weights raise the likelihood of each
+observation to the power of its weight. This is exact for frequency
+weights, e.g., one row per unique combination of <code>age</code> and
+<code>eventtime</code> with a count, but not for sampling weights.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_surv</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_surv</span>, data <span class="op">=</span> <span class="va">surv</span>, family <span class="op">=</span> <span class="va">weibull</span>, prior <span class="op">=</span> <span class="va">prior_surv</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning: Some parameters may not have converged well:</span></span>
+<span><span class="co">##   * rhat &gt; 1.01 or ess_bulk &lt; 400 or ess_tail &lt; 400: cp_1 and Intercept_1 and age_2</span></span>
+<span><span class="co">## Inspect `summary(fit)` and `plot_pars(fit)`, and consider increasing `iter`/`warmup`, set inits manually, or simplifying the model.</span></span></code></pre>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/summary.mcpfit.html">summary</a></span><span class="op">(</span><span class="va">fit_surv</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Family: weibull</span></span>
+<span><span class="co">## Links: mu = log; shape = identity</span></span>
+<span><span class="co">## Draws: 9000 (3 chains with iter = 3000)</span></span>
+<span><span class="co">## Segments:</span></span>
+<span><span class="co">##   1: eventtime | cens(censored) ~ 1</span></span>
+<span><span class="co">##   2: ~ 0 + age</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Change point parameters:</span></span>
+<span><span class="co">##    parameter    mean     sd   lower   upper rhat ess_bulk ess_tail</span></span>
+<span><span class="co">##  cp_1        40.4    5.3    28.8    50.0    1.01      234      481</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Population-level parameters:</span></span>
+<span><span class="co">##    parameter    mean     sd   lower   upper rhat ess_bulk ess_tail</span></span>
+<span><span class="co">##  Intercept_1  3.16   0.20    2.83    3.62   1.00      318      491</span></span>
+<span><span class="co">##  age_2       -0.0551 0.0079 -0.0724 -0.0411 1.01      364      681</span></span>
+<span><span class="co">##  shape_1      1.79   0.17    1.47    2.14   1.00     2052     3107</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Warning: 3 parameters show poor convergence (rhat &gt; 1.01 or ess_bulk &lt; 400 or ess_tail &lt; 400).</span></span></code></pre>
+<p>Like a Cox model, the Weibull model has proportional hazards. A
+coefficient <span class="math inline">\beta</span> on the log mean
+survival time corresponds to the hazard ratio <span class="math inline">\exp(-k\beta)</span>, where <span class="math inline">k</span> is <code>shape</code>. For example, the
+simulated <code>age_2 = -0.06</code> and <code>shape = 2</code> give a
+hazard ratio of <span class="math inline">\exp(0.12) \approx 1.13</span>
+per year of age after the change point, i.e., the hazard increases by
+13% per year.</p>
+<p>The fitted mean survival time can lie above the censored observations
+(triangles) at 15, because their events happen later:</p>
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">gg</span> <span class="op">=</span> <span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_surv</span>, interval <span class="op">=</span> <span class="st">"fitted"</span><span class="op">)</span></span>
+<span><span class="va">gg</span><span class="op">$</span><span class="va">layers</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">mapping</span> <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">censored</span><span class="op">)</span><span class="op">)</span>  <span class="co"># The first layer is the data points</span></span>
+<span><span class="va">gg</span></span></code></pre></div>
+<p><img src="custom_families_files/figure-html/unnamed-chunk-16-1.png" class="r-plt" alt="" width="700"></p>
+<p>The change point is in the covariate (<code>age</code>), not in time.
+<code>r$simulate</code> returns uncensored event times, so
+<code><a href="../reference/execute-mcp-model.html">predict()</a></code> and <code><a href="../reference/pp_check.html">pp_check()</a></code> show what would be
+observed without censoring. As in <code>brms</code>, use a Kaplan-Meier
+posterior predictive check to compare these with the censored data.
+<code>status_y</code> is 1 for events:</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pp_check.html">pp_check</a></span><span class="op">(</span><span class="va">fit_surv</span>, type <span class="op">=</span> <span class="st">"km_overlay"</span>, status_y <span class="op">=</span> <span class="fl">1</span> <span class="op">-</span> <span class="va">surv</span><span class="op">$</span><span class="va">censored</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="censored-regression-with-change-point---modifying-a-family">Censored regression with change point - modifying a family<a class="anchor" aria-label="anchor" href="#censored-regression-with-change-point---modifying-a-family"></a>
+</h2>
+<p>In this example, we update an existing <code>mcpfamily</code>.
+Updating is simpler than full specification and signals the similarity
+between the families.</p>
+<p>Example: Measurements below a limit of detection (LOD) are often
+reported as the LOD itself. E.g., if you measure the altitude of a bird
+and the altimeter report altitude = 0 when the bird is below the ocean’s
+surface level. A censored Gaussian (“Tobit”) model uses that the true
+value is somewhere below the LOD.</p>
+<p>Let’s simulate data where values below the LOD are censored:</p>
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bird</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>time <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">80</span><span class="op">)</span></span>
+<span><span class="va">latent</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">bird</span>, <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span></span>
+<span>  <span class="va">time</span> <span class="op">&lt;</span> <span class="fl">20</span>, <span class="fl">10</span>,  <span class="co"># Intercept_1 = 10: Flying</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">time</span> <span class="op">&lt;</span> <span class="fl">40</span>, <span class="fl">10</span> <span class="op">-</span> <span class="op">(</span><span class="va">time</span> <span class="op">-</span> <span class="fl">20</span><span class="op">)</span>,  <span class="co"># time_2 = -1, cp_1 = 20: Diving</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">time</span> <span class="op">&lt;</span> <span class="fl">60</span>, <span class="op">-</span><span class="fl">10</span> <span class="op">+</span> <span class="op">(</span><span class="va">time</span> <span class="op">-</span> <span class="fl">40</span><span class="op">)</span>,  <span class="co"># time_3 = 1, cp_2 = 40: Ascending</span></span>
+<span>  <span class="fl">10</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>  <span class="co"># cp_3 = 60: Flying again</span></span>
+<span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span>, <span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>  <span class="co"># sigma = 1</span></span>
+<span><span class="va">bird</span><span class="op">$</span><span class="va">underwater</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">latent</span> <span class="op">&lt;</span> <span class="fl">0</span><span class="op">)</span>  <span class="co"># 1 = below LOD (censored)</span></span>
+<span><span class="va">bird</span><span class="op">$</span><span class="va">altitude</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmax</a></span><span class="op">(</span><span class="va">latent</span>, <span class="fl">0</span><span class="op">)</span>  <span class="co"># Reported altitude in meters</span></span></code></pre></div>
+<p>The censored Gaussian is identical to <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian()</a></code>, except
+for the likelihood of censored observations. These contribute the
+probability of being below the LOD, <span class="math inline">\log
+\Phi((y - \mu) / \sigma)</span>. So we take the <code>mcpfamily</code>
+of <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian()</a></code> using <code><a href="../reference/as_mcpfamily.html">as_mcpfamily()</a></code> and change
+only what differs using <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>:</p>
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tobit</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/as_mcpfamily.html">as_mcpfamily</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  family <span class="op">=</span> <span class="st">"tobit"</span>,</span>
+<span></span>
+<span>  <span class="co"># JAGS code: zeros trick with the negative log-likelihood. Add 100 to keep it positive.</span></span>
+<span>  jags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>likelihood <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">context</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">norm_args</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">context</span><span class="op">$</span><span class="va">y</span>, <span class="st">", "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"mu"</span><span class="op">)</span>, <span class="st">", 1 / "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">dpar</span><span class="op">(</span><span class="st">"sigma"</span><span class="op">)</span>, <span class="st">"^2"</span><span class="op">)</span></span>
+<span>    <span class="va">context</span><span class="op">$</span><span class="fu">zeros_trick</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"-"</span>, <span class="va">context</span><span class="op">$</span><span class="fu">aux</span><span class="op">(</span><span class="st">"cens"</span><span class="op">)</span>, <span class="st">" * log(pnorm("</span>, <span class="va">norm_args</span>, <span class="st">")) - (1 - "</span>, <span class="va">context</span><span class="op">$</span><span class="fu">aux</span><span class="op">(</span><span class="st">"cens"</span><span class="op">)</span>, <span class="st">") * logdensity.norm("</span>, <span class="va">norm_args</span>, <span class="st">") + 100"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">}</span><span class="op">)</span>,</span>
+<span></span>
+<span>  <span class="co"># The same log-likelihood in R</span></span>
+<span>  r <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>log_lik <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span>, <span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">data</span><span class="op">$</span><span class="va">cens</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span>, log.p <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">data</span><span class="op">$</span><span class="va">cens</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">mu</span>, <span class="va">dpars</span><span class="op">$</span><span class="va">sigma</span>, log <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  <span class="op">}</span><span class="op">)</span>,</span>
+<span>  response <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>auxiliary <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>cens <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>required <span class="op">=</span> <span class="cn">TRUE</span>, operations <span class="op">=</span> <span class="st">"log_lik"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  garma <span class="op">=</span> <span class="cn">NULL</span>  <span class="co"># Remove AR/MA support</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> merges the elements of <code>jags</code>,
+<code>r</code>, and <code>response</code> into those of
+<code><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian()</a></code>, so only <code>jags$likelihood</code> and
+<code>r$log_lik</code> are replaced and <code>cens()</code> is added.
+Everything else is inherited: links, default priors, and the remaining R
+functions. These describe the uncensored values, so
+<code><a href="../reference/execute-mcp-model.html">fitted()</a></code> and <code><a href="../reference/execute-mcp-model.html">predict()</a></code> show the altitudes as
+if there were no LOD. We remove AR/MA support with
+<code>garma = NULL</code>, because the Gaussian AR/MA recurrence uses
+the censored values as if they were exact.</p>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model_tobit</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="va">altitude</span> <span class="op">|</span> <span class="fu">cens</span><span class="op">(</span><span class="va">underwater</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>, <span class="co"># Plateau</span></span>
+<span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">time</span>,                      <span class="co"># Joined slope (diving)</span></span>
+<span>  <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">time</span>,                      <span class="co"># Joined slope (ascending)</span></span>
+<span>  <span class="op">~</span> <span class="fl">0</span>                              <span class="co"># Joined plateau</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">fit_tobit</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="va">model_tobit</span>, data <span class="op">=</span> <span class="va">bird</span>, family <span class="op">=</span> <span class="va">tobit</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/summary.mcpfit.html">summary</a></span><span class="op">(</span><span class="va">fit_tobit</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Family: tobit</span></span>
+<span><span class="co">## Links: mu = identity; sigma = identity</span></span>
+<span><span class="co">## Draws: 9000 (3 chains with iter = 3000)</span></span>
+<span><span class="co">## Segments:</span></span>
+<span><span class="co">##   1: altitude | cens(underwater) ~ 1</span></span>
+<span><span class="co">##   2: ~ 0 + time</span></span>
+<span><span class="co">##   3: ~ 0 + time</span></span>
+<span><span class="co">##   4: ~ 0</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Change point parameters:</span></span>
+<span><span class="co">##    parameter   mean    sd  lower  upper rhat ess_bulk ess_tail</span></span>
+<span><span class="co">##  cp_1        20.51  0.56  19.37  21.61  1.00     1808     2827</span></span>
+<span><span class="co">##  cp_2        40.13  0.87  38.40  41.80  1.00     2091     3368</span></span>
+<span><span class="co">##  cp_3        59.90  0.54  58.89  61.06  1.00     1789     2374</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Population-level parameters:</span></span>
+<span><span class="co">##    parameter   mean    sd  lower  upper rhat ess_bulk ess_tail</span></span>
+<span><span class="co">##  Intercept_1  9.91  0.21   9.49  10.31  1.00     3616     4448</span></span>
+<span><span class="co">##  time_2      -0.995 0.085 -1.170 -0.840 1.00     1730     2990</span></span>
+<span><span class="co">##  time_3       0.985 0.080  0.834  1.151 1.00     1794     2879</span></span>
+<span><span class="co">##  sigma_1      0.952 0.091  0.795  1.155 1.00     4045     4322</span></span></code></pre>
+<p>The estimates are close to the simulated values. For comparison, a
+Gaussian model treats the censored altitudes as exact, so it
+underestimates how deep the bird dives and how fast it moves. The blue
+circles are the true altitudes of the underwater observations, which the
+model has not seen:</p>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Fit non-censored model (gaussian)</span></span>
+<span><span class="va">fit_gauss</span> <span class="op">=</span> <span class="fu"><a href="../reference/mcp.html">mcp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">altitude</span> <span class="op">~</span> <span class="fl">1</span>, <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">time</span>, <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">time</span>, <span class="op">~</span> <span class="fl">0</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">bird</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># True altitudes of the underwater observations</span></span>
+<span><span class="va">underwater</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>time <span class="op">=</span> <span class="va">bird</span><span class="op">$</span><span class="va">time</span>, altitude <span class="op">=</span> <span class="va">latent</span><span class="op">)</span><span class="op">[</span><span class="va">bird</span><span class="op">$</span><span class="va">underwater</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span>
+<span><span class="va">gg_underwater</span> <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">time</span>, <span class="va">altitude</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">underwater</span>, color <span class="op">=</span> <span class="st">"blue"</span>, shape <span class="op">=</span> <span class="fl">1</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Plot</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://patchwork.data-imaginist.com" class="external-link">patchwork</a></span><span class="op">)</span></span>
+<span><span class="va">gg_tobit</span> <span class="op">=</span> <span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_tobit</span>, interval <span class="op">=</span> <span class="st">"fitted"</span><span class="op">)</span> <span class="op">+</span> <span class="va">gg_underwater</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Censored Gaussian (Tobit)"</span><span class="op">)</span></span>
+<span><span class="va">gg_gauss</span> <span class="op">=</span> <span class="fu"><a href="../reference/plot.mcpfit.html">plot</a></span><span class="op">(</span><span class="va">fit_gauss</span>, interval <span class="op">=</span> <span class="st">"fitted"</span><span class="op">)</span> <span class="op">+</span> <span class="va">gg_underwater</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Gaussian"</span><span class="op">)</span></span>
+<span><span class="va">gg_tobit</span> <span class="op">/</span> <span class="va">gg_gauss</span> <span class="op">&amp;</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">coord_cartesian</a></span><span class="op">(</span>ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">latent</span><span class="op">)</span><span class="op">)</span>  <span class="co"># Same y-axis</span></span></code></pre></div>
+<p><img src="custom_families_files/figure-html/unnamed-chunk-21-1.png" class="r-plt" alt="" width="700"></p>
 </div>
 <div class="section level2">
 <h2 id="custom-jags-code-sampling-the-model-directly-in-jags">Custom JAGS code: Sampling the model directly in JAGS<a class="anchor" aria-label="anchor" href="#custom-jags-code-sampling-the-model-directly-in-jags"></a>
@@ -614,7 +795,7 @@ run the mcp model yourself, breaking out of the “mcp contract”.</p>
 values of a model, e.g., to change the JAGS code or to monitor other
 nodes. Here, we won’t be changing the code, but instead just continue
 the meta-regression example to demonstrate that it replicates:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">jags</span> <span class="op">=</span> <span class="fu"><a href="../reference/as_jags.html">as_jags</a></span><span class="op">(</span><span class="va">fit_meta</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">jags</span><span class="op">)</span>  <span class="co"># List overview</span></span></code></pre></div>
 <pre><code><span><span class="co">##                jags       </span></span>
@@ -626,7 +807,7 @@ the meta-regression example to demonstrate that it replicates:</p>
 <span><span class="co">## levels         list,0</span></span></code></pre>
 <p>You can verify that the fitted values match the
 <code>summary(fit_meta)</code> above:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model</span> <span class="op">=</span> <span class="fu">rjags</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/rjags/man/jags.model.html" class="external-link">jags.model</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/textconnections.html" class="external-link">textConnection</a></span><span class="op">(</span><span class="va">jags</span><span class="op">$</span><span class="va">code</span><span class="op">)</span>, <span class="va">jags</span><span class="op">$</span><span class="va">data</span>, <span class="va">jags</span><span class="op">$</span><span class="va">inits</span>, n.chains <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">jags</span><span class="op">$</span><span class="va">inits</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">draws</span> <span class="op">=</span> <span class="fu">rjags</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/rjags/man/coda.samples.html" class="external-link">coda.samples</a></span><span class="op">(</span><span class="va">model</span>, <span class="va">jags</span><span class="op">$</span><span class="va">variable.names</span>, n.iter <span class="op">=</span> <span class="fl">3000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/summary.mcpfit.html">summary</a></span><span class="op">(</span><span class="va">draws</span><span class="op">)</span>  <span class="co"># {coda} summary of draws</span></span></code></pre></div>

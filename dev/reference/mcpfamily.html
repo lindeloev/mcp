@@ -115,7 +115,7 @@ Priors on constant dpars (e.g., <code>sigma_1</code>) are truncated to it.</p></
 Returns <code>default</code> if the model does not include it.</p></li>
 <li><p><code>local(name)</code>: A node for intermediate values, e.g., <code>context$local("prob")</code> returns <code>"prob_[i_]"</code>.</p></li>
 <li><p><code>zeros_trick(neg_log_density)</code>: For likelihoods that JAGS does not have. Takes the negative log-density of <code>y</code>
-as a string. Add a constant to keep it non-negative. Applies weights but does not support missing responses. See the <a href="https://lindeloev.github.io/mcp/articles/custom_families.html#likelihoods-that-jags-does-not-have">Gumbel example</a>.</p></li>
+as a string. Add a constant to keep it non-negative. Applies weights but does not support missing responses. See the <a href="https://lindeloev.github.io/mcp/articles/custom_families.html#survival-with-change-point---family-with-custom-likelihood">survival example</a>.</p></li>
 </ul></li>
 <li><p><code>glm_module</code>: When to load the JAGS glm module: <code>"never"</code> (default), <code>"group_effects"</code>, or <code>"always"</code>.</p></li>
 </ul></dd>

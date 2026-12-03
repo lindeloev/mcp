@@ -61,8 +61,8 @@ mcpfamily(
     - `zeros_trick(neg_log_density)`: For likelihoods that JAGS does not
       have. Takes the negative log-density of `y` as a string. Add a
       constant to keep it non-negative. Applies weights but does not
-      support missing responses. See the [Gumbel
-      example](https://lindeloev.github.io/mcp/articles/custom_families.html#likelihoods-that-jags-does-not-have).
+      support missing responses. See the [survival
+      example](https://lindeloev.github.io/mcp/articles/custom_families.html#survival-with-change-point---family-with-custom-likelihood).
 
   - `glm_module`: When to load the JAGS glm module: `"never"` (default),
     `"group_effects"`, or `"always"`.

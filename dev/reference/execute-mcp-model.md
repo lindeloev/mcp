@@ -108,10 +108,12 @@ residuals(
     `fitted()`, `residuals()`, `log_lik()`, and `predict()` condition on
     the response history by default, so `newdata` must include the
     response. For `fitted()`, `predict()`, and `residuals()`, missing
-    response histories are supported only in the original fitted data,
-    using retained posterior imputations as histories. Predictions are
-    fresh response draws, including at missing rows. With
-    `arma = "replicate"`, `predict()` and
+    responses after the last observed response in a series are
+    forecasts, generated recursively from their history. Earlier gaps
+    are supported only in the original fitted data, using retained
+    posterior imputations as histories. Predictions are fresh response
+    draws, including at missing rows. With `arma = "replicate"`,
+    `predict()` and
     [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html)
     generate fresh response series recursively, so their `newdata` need
     only contain predictors and required response auxiliaries.
@@ -189,9 +191,11 @@ residuals(
     draws.
 
   For posterior evaluation of the original data, retained JAGS
-  imputations supply missing GARMA histories. In models with group-level
-  effects, this currently requires all such effects
-  (`group_effects = TRUE`).
+  imputations supply missing GARMA histories before later observed
+  responses. In models with group-level effects, this currently requires
+  all such effects (`group_effects = TRUE`). Later missing responses are
+  generated from their history (forecasts) with `arma = TRUE`, also in
+  `newdata`.
 
 - ndraws:
 
@@ -269,9 +273,9 @@ residuals(
   For `predict()` with built-in families, these are the exact moments
   and quantiles of the posterior predictive distribution given the
   evaluated draws (the mixture over draws), so they do not vary with the
-  seed. Two exceptions: `ndraws` selects draws at random, and
-  `arma = "replicate"` conditions on randomly generated response
-  histories, i.e., a Monte Carlo approximation.
+  seed. Two exceptions: `ndraws` selects draws at random, and AR/MA
+  forecasts and `arma = "replicate"` condition on randomly generated
+  response histories, i.e., a Monte Carlo approximation.
 
   With `prior = TRUE`, these are the analogous prior summaries. mcp's
   own columns are dot-prefixed to avoid collisions with data columns.
@@ -335,11 +339,16 @@ refitting.
 
 Use
 [`imputed()`](https://lindeloev.github.io/mcp/dev/reference/imputed.md)
-to extract draws of missing responses in the fitted data. `fitted()`
-gives expected responses and `predict()` gives fresh predictions,
-including at rows where the response column contains `NA`. In AR/MA
-models, imputations supply missing responses in the history for later
-rows.
+to get the missing responses in the fitted data. `fitted()` and
+`predict()` also return rows where the response is `NA`, but they are
+not imputations: in AR/MA models, they evaluate each row given its
+history, while imputations use all observed responses. In AR/MA models,
+imputations supply missing responses in the history for later observed
+rows. Missing responses after the last observed response in a series are
+instead generated from their history, i.e., forecasts. Predictions after
+a gap are in-sample evaluations: the imputations, as well as the
+parameters, are informed by later observations. Validate forecasts on
+held-out later data instead.
 
 ## Functions
 
@@ -484,19 +493,5 @@ imputed(missing_fit)  # Impute missing y
 #>  8    NA    68 B        68  41.2  4.45  32.6    50.0
 #>  9    NA    84 B        84  34.6  4.37  25.9    43.3
 #> 10    NA    96 B        96  29.6  4.44  20.9    38.3
-fitted(missing_fit) |> dplyr::filter(is.na(y))  # Expected responses at those rows
-#> # A tibble: 10 × 8
-#>        y     x state  .row .mean   .sd .lower .upper
-#>    <dbl> <int> <fct> <int> <dbl> <dbl>  <dbl>  <dbl>
-#>  1    NA     8 B         8  35.4 1.10    33.2   37.6
-#>  2    NA    19 A        19  15.5 0.824   13.9   17.2
-#>  3    NA    27 A        27  17.1 0.757   15.6   18.6
-#>  4    NA    28 B        28  39.4 0.774   37.9   40.9
-#>  5    NA    29 A        29  17.5 0.758   16.1   19.0
-#>  6    NA    30 B        30  39.8 0.775   38.3   41.3
-#>  7    NA    31 A        31  17.9 0.767   16.4   19.4
-#>  8    NA    68 B        68  41.2 1.18    39.2   43.8
-#>  9    NA    84 B        84  34.6 0.885   32.8   36.3
-#> 10    NA    96 B        96  29.6 1.27    27.0   32.0
 # }
 ```

@@ -367,7 +367,9 @@ Key features of multiple regression models in `mcp`:
   automatically by
   [`interpolate_newdata()`](https://lindeloev.github.io/mcp/dev/reference/interpolate_newdata.md),
   or can be set explicitly via
-  `plot(fit, color_by = "state", at = list(z = 0))`. See the [plotting
+  `plot(fit, color_by = "state", at = list(z = 0))`. Use
+  `plot(fit, newdata = fit$data)` to evaluate at the observed values.
+  See the [plotting
   article](https://lindeloev.github.io/mcp/dev/articles/plotting.md) for
   more.
 

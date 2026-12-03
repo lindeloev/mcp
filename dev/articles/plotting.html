@@ -103,7 +103,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Plotting</h1>
             
-            <h4 data-toc-skip class="date">2026-11-24</h4>
+            <h4 data-toc-skip class="date">2026-12-03</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/lindeloev/mcp/blob/dev/vignettes/plotting.Rmd" class="external-link"><code>vignettes/plotting.Rmd</code></a></small>
       <div class="d-none name"><code>plotting.Rmd</code></div>
@@ -217,6 +217,14 @@ to evaluate at other values:</p>
 <p><img src="plotting_files/figure-html/unnamed-chunk-9-1.png" class="r-plt" alt="" width="700"></p>
 <p>Note that the data points are not adjusted, so they are shown at
 their observed <code>z</code>.</p>
+<p>To evaluate the curves at the observed values instead, e.g., the
+exposure in <code><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset()</a></code> or the number of trials, use
+<code>newdata = fit$data</code>. The curves then connect the rows of
+<code>newdata</code>, so they are only evaluated at its values of the
+change-point variable. You can also supply your own
+<code>newdata</code>, e.g., to plot a forecast beyond the data. See
+<code>mcp_example("offset")</code> for an example with varying
+exposure.</p>
 <p>For <a href="../articles/group_effects.html">group-level effects</a>,
 use <code>facet_by</code> to show the group-specific curves, e.g.,
 <code>plot(fit, facet_by = "id")</code> for a model with

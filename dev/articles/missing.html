@@ -103,7 +103,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Missing data</h1>
             
-            <h4 data-toc-skip class="date">2026-11-24</h4>
+            <h4 data-toc-skip class="date">2026-12-03</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/lindeloev/mcp/blob/dev/vignettes/missing.Rmd" class="external-link"><code>vignettes/missing.Rmd</code></a></small>
       <div class="d-none name"><code>missing.Rmd</code></div>
@@ -200,13 +200,10 @@ the mean and an 80% interval for each missing response.
 <span><span class="co">## <span style="color: #BCBCBC;"> 9</span>    <span style="color: #BB0000;">NA</span>    84 B        84  34.6  4.37  29.0    40.2</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">10</span>    <span style="color: #BB0000;">NA</span>    96 B        96  29.6  4.44  23.9    35.3</span></span></code></pre>
 <p><img src="missing_files/figure-html/unnamed-chunk-5-1.png" class="r-plt" alt="" width="700"></p>
-<p>Use <code><a href="../reference/execute-mcp-model.html">fitted()</a></code> for the expected response at each row and
-<code><a href="../reference/execute-mcp-model.html">predict()</a></code> for a fresh response. Both return all rows, so
-you can use <code>filter(is.na(y))</code> to inspect the missing
-responses. For this model, predictions and imputations at the gaps have
-the same distribution. In a <a href="#imputations-in-time-series">time
-series</a>, they can differ, and <code><a href="../reference/imputed.html">imputed()</a></code> use more
-available information.</p>
+<p><code><a href="../reference/execute-mcp-model.html">fitted()</a></code> and <code><a href="../reference/execute-mcp-model.html">predict()</a></code> also return the rows
+with missing responses because they evaluate the model at every row. Use
+<code><a href="../reference/imputed.html">imputed()</a></code> for the missing responses themselves: in a <a href="#imputations-in-time-series">time series</a>, only imputations use
+the observed responses after a gap.</p>
 <div class="section level3">
 <h3 id="visualizing-imputations">Visualizing imputations<a class="anchor" aria-label="anchor" href="#visualizing-imputations"></a>
 </h3>
@@ -305,7 +302,11 @@ The fresh prediction at that row has mean 0, based on the preceding
 response.</p>
 <p>Default <code><a href="../reference/execute-mcp-model.html">predict()</a></code> uses the history up to each row to
 generate a fresh response. Earlier imputations in that history can
-already contain information from later observations. Use
+already contain information from later observations, so predictions
+after a gap are in-sample evaluations rather than forecasts. Missing
+responses after the last observed response have no later observations,
+so they are forecasts generated recursively from their history. This
+also works in <code>newdata</code>. Use
 <code>predict(fit, arma = "replicate")</code> to generate a fresh series
 recursively. See the <a href="../articles/arma.html">time-series
 article</a> for examples.</p>

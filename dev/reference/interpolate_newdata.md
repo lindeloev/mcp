@@ -84,7 +84,7 @@ factorially (all level combinations). Additional continuous predictors
 are held at their observed means, or at values supplied through `at`.
 Family-specific response auxiliaries are not interpolated. Supply
 binomial trial counts as a scalar in `at` or use `newdata` for a varying
-design.
+design, e.g., `plot(fit, newdata = fit$data)`.
 
 Likelihood weights are needed only when evaluating
 [`log_lik()`](https://lindeloev.github.io/mcp/dev/reference/execute-mcp-model.md)
