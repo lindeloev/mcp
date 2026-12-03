@@ -21,6 +21,7 @@ mcp_example_data(name)
 \item \code{"intercepts"}: Four change points between plateaus, clustered early in the data.
 \item \code{"missing"}: Missing data imputation (NAs in response variable y).
 \item \code{"multiple"}: Multiple regression with categorical predictors and interactions.
+\item \code{"offset"}: Negative binomial event rate with varying exposure (\code{offset()}), declining to a plateau.
 \item \code{"sigma"}: A change in "sigma" dpar, including a slope on sigma.
 \item \code{"void"}: Missing data around change points.
 }}

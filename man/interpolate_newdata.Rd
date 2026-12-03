@@ -60,7 +60,8 @@ between to speed up the computation.
 Categorical variables and requested grouping factors are combined factorially (all level combinations).
 Additional continuous predictors are held at their observed means, or at values supplied through \code{at}.
 Family-specific response auxiliaries are not interpolated. Supply binomial
-trial counts as a scalar in \code{at} or use \code{newdata} for a varying design.
+trial counts as a scalar in \code{at} or use \code{newdata} for a varying design, e.g.,
+\code{plot(fit, newdata = fit$data)}.
 
 Likelihood weights are needed only when evaluating \code{log_lik()} and
 therefore need not be supplied here.

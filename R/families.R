@@ -107,7 +107,7 @@ as_mcpfamily = function(x) {
 #'       Returns `default` if the model does not include it.
 #'     * `local(name)`: A node for intermediate values, e.g., `context$local("prob")` returns `"prob_[i_]"`.
 #'     * `zeros_trick(neg_log_density)`: For likelihoods that JAGS does not have. Takes the negative log-density of `y`
-#'       as a string. Add a constant to keep it non-negative. Applies weights but does not support missing responses. See the [survival example](https://lindeloev.github.io/mcp/articles/custom_families.html#custom-likelihood-survival-with-change-point).
+#'       as a string. Add a constant to keep it non-negative. Applies weights but does not support missing responses. See the [survival example](https://lindeloev.github.io/mcp/articles/custom_families.html#survival-with-change-point---family-with-custom-likelihood).
 #'   * `glm_module`: When to load the JAGS glm module: `"never"` (default), `"group_effects"`, or `"always"`.
 #' @param r Named list of R functions. They take `dpars`, a list with a rows-by-draws matrix for each dpar
 #'   on its response scale, and `data`, a list with the response auxiliary columns, e.g., `data$trials`.

@@ -21,6 +21,7 @@
   arma = TRUE,
   ndraws = 500,
   scale = "response",
+  newdata = NULL,
   at = NULL,
   q_fit = lifecycle::deprecated(),
   q_predict = lifecycle::deprecated(),
@@ -41,6 +42,7 @@ plot_dpar(
   arma = TRUE,
   ndraws = 500,
   scale = "response",
+  newdata = NULL,
   at = NULL,
   ...
 )
@@ -115,10 +117,15 @@ from their history (forecasts) with \code{arma = TRUE}, also in \code{newdata}.}
 trends are modeled.
 }}
 
+\item{newdata}{A \code{data.frame} or \code{tibble} with the predictor values to evaluate the curves at,
+e.g., \code{newdata = fit$data} to use the observed values of continuous predictors/\code{offset()}
+instead of holding them at their mean. If \code{NULL} (default), the curves are evaluated on a grid from
+\code{interpolate_newdata()}.}
+
 \item{at}{Named list setting additional continuous predictors to fixed values.
 They default to their observed means. Family-specific response auxiliaries
 can be supplied as explicit scalar design values. Passed to
-\code{interpolate_newdata()}.}
+\code{interpolate_newdata()}. With \code{newdata}, the \code{at} values replace those columns.}
 
 \item{q_fit, q_predict}{Deprecated. Use \code{interval} and \code{width} instead.}
 
@@ -160,6 +167,7 @@ plot(demo_fit, prior = TRUE)  # The prior
 
 plot(demo_fit, lines = 0, interval = "fitted")  # 95\% central interval without lines
 plot(demo_fit, interval = "predict", width = 0.8)  # 80\% posterior predictive interval
+plot(demo_fit, newdata = demo_fit$data)  # Evaluate at the observed rows
 plot_dpar(demo_fit, dpar = "sigma", lines = 100)  # Residual standard deviation on y
 
 # Show a panel for each group-level effect
