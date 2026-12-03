@@ -110,19 +110,26 @@ An explicit `shape()` formula models log-shape. Harmonizing with log-mean coeffi
 When modeling event counts where exposure (e.g., person-years, area, or population size) varies across observations, you can model rates $\lambda = \text{Count} / \text{exposure}$ on the log link by supplying `offset(log(exposure))`:
 
 ```{r, eval=FALSE}
-# Example: Event counts over varying observation durations (as here) or population
 model = list(
-  events ~ 1 + year + offset(log(exposure)),  # Segment 1
-  ~ 1 + year + offset(log(exposure))          # Segment 2
+  events ~ 1 + week + offset(log(patient_weeks)),  # Declining log-rate per patient-week
+  ~ 0 + offset(log(patient_weeks))                 # At cp_1: Joined plateau (constant rate)
 )
 
-fit = mcp(model, data = df, family = poisson())  # implicit link = "log"
+fit_rate = mcp(model, data = data, family = negbinomial())  # implicit link = "log"
 ```
+
+This is the model in `mcp_example("negbinomial")`. It simulates weekly counts of adverse events in a clinical trial, where the rate is high early in treatment and then levels off. Because patients drop out, the exposure (`patient_weeks`) declines over time. See `fit_rate$example_code` for the simulation code.
+
+```{r, results='hide', message=FALSE, fig.width=7, fig.height=6}
+fit_rate = mcp_example("negbinomial")
+```
+
+The top panel shows the counts, with `patient_weeks` held at its mean. The counts keep falling after the change point, but the offset attributes this to the dropout, so the estimated rate is constant. The bottom panel shows the rate per 100 patient-weeks.
 
 `fitted()` returns expected counts given each row's exposure. To get expected rates per unit of exposure, set the exposure to 1 in `newdata`, so that the offset is $\log(1) = 0$:
 
-```{r, eval=FALSE}
-fitted(fit, newdata = transform(df, exposure = 1))
+```{r}
+head(fitted(fit_rate, newdata = transform(fit_rate$data, patient_weeks = 1)))
 ```
 
 This works the same way for `predict()`, which then returns predicted counts at unit exposure. The `fitted(..., rate = TRUE)` argument does not apply to Poisson or negative-binomial models; it is only for binomial models, where it converts counts to proportions of trials.

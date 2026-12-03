@@ -10,6 +10,7 @@
 #'  * `"intercepts"`: Four change points between plateaus, clustered early in the data.
 #'  * `"missing"`: Missing data imputation (NAs in response variable y).
 #'  * `"multiple"`: Multiple regression with categorical predictors and interactions.
+#'  * `"negbinomial"`: Negative binomial event rate with varying exposure (`offset()`), declining to a plateau.
 #'  * `"sigma"`: A change in "sigma" dpar, including a slope on sigma.
 #'  * `"void"`: Missing data around change points.
 #' @param plot Logical. Plot the fitted example? Requires sample != "none".
@@ -301,6 +302,41 @@ fit = mcp(model, data, par_x = 'x', sample = sample, seed = 42)
 if (plot) {
   set.seed(42)
   print(plot(fit) + ggplot2::labs(title = 'fit = mcp_example(\"multiple\"); plot(fit)'))
+}",
+    negbinomial = "# Define model
+model = list(
+  events ~ 1 + week + offset(log(patient_weeks)),  # Intercept_1, week_1: declining log-rate per patient-week
+  ~ 0 + offset(log(patient_weeks))                 # At cp_1: Joined plateau (constant rate)
+)
+
+# Simulate weekly adverse event counts. 300 patients, 1% drop out each week.
+set.seed(42)
+data = data.frame(
+  week = 1:52,
+  patient_weeks = round(300 * 0.99^(1:52)),
+  events = 0  # Numeric placeholder replaced by simulation below.
+)
+empty = mcp(model, data, family = negbinomial(), sample = FALSE)
+data$events = empty$simulate(empty, data,
+  cp_1 = 12,
+  Intercept_1 = log(0.25),  # 25 events per 100 patient-weeks at week 0
+  week_1 = -0.12,
+  shape_1 = 8
+)
+
+# Run sampling. More iterations because the joined change point and slope are correlated.
+fit = mcp(model, data, family = negbinomial(), sample = sample, iter = 10000, seed = 42)
+
+# Illustrative plot
+if (plot) {
+  set.seed(42)
+  gg1 = plot(fit) + ggplot2::labs(title = 'fit = mcp_example(\"negbinomial\"); plot(fit)')
+  set.seed(43)
+  gg2 = plot(fit, at = list(patient_weeks = 100), geom_data = FALSE) +
+    ggplot2::labs(title = 'plot(fit, at = list(patient_weeks = 100), geom_data = FALSE)', y = 'events per 100 patient-weeks')
+
+  # Using patchwork: library(patchwork)
+  print(gg1 / gg2)
 }",
     sigma = "# Define model
 model = list(

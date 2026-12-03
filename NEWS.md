@@ -21,6 +21,8 @@
 
 - **Better initial values for change points:** Instead of spacing inits evenly, `mcp` now does a quick R-side scan and sets inits where the model of `mu` fits the data best while respecting the change point priors. This improves sampling when change points are "clustered". You can still manually set `inits` when needed.
 
+- `mcp_example("negbinomial")` shows a change in an event rate with varying exposure via `offset()`, e.g., adverse events per patient-week.
+
 - `mcp_pars()` gains a `par_type` column (`"Intercept"`, `"dummy"`, or `"slope"`), which selects the default prior of each parameter.
 
 
