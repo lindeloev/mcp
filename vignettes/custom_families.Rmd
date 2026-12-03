@@ -432,10 +432,10 @@ tobit = update(
 
 ```{r}
 model_tobit = list(
-  altitude | cens(underwater) ~ 1,  # Plateau
-  ~ 0 + time,                     # Joined slope (diving)
-  ~ 0 + time,                     # Joined slope (ascending)
-  ~ 0                               # Joined plateau
+  altitude | cens(underwater) ~ 1, # Plateau
+  ~ 0 + time,                      # Joined slope (diving)
+  ~ 0 + time,                      # Joined slope (ascending)
+  ~ 0                              # Joined plateau
 )
 fit_tobit = mcp(model_tobit, data = bird, family = tobit)
 summary(fit_tobit)
@@ -444,12 +444,14 @@ summary(fit_tobit)
 The estimates are close to the simulated values. For comparison, a Gaussian model treats the censored altitudes as exact, so it underestimates how deep the bird dives and how fast it moves. The blue circles are the true altitudes of the underwater observations, which the model has not seen:
 
 ```{r, fig.height = 6}
+# Fit non-censored model (gaussian)
 fit_gauss = mcp(list(altitude ~ 1, ~ 0 + time, ~ 0 + time, ~ 0), data = bird)
 
 # True altitudes of the underwater observations
 underwater = data.frame(time = bird$time, altitude = latent)[bird$underwater == 1, ]
 gg_underwater = ggplot2::geom_point(ggplot2::aes(time, altitude), data = underwater, color = "blue", shape = 1, inherit.aes = FALSE)
 
+# Plot
 library(patchwork)
 gg_tobit = plot(fit_tobit, interval = "fitted") + gg_underwater + ggplot2::labs(title = "Censored Gaussian (Tobit)")
 gg_gauss = plot(fit_gauss, interval = "fitted") + gg_underwater + ggplot2::labs(title = "Gaussian")
