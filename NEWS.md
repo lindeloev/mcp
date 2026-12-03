@@ -34,6 +34,7 @@
 ## Bug fixes
 
 - `plot()` no longer cuts off fitted lines and intervals below the lowest data point.
+- Adding a coordinate system to `plot()`, e.g., `+ coord_cartesian(ylim = ...)`, no longer gives a message.
 
 
 # mcp 0.4.0

@@ -270,7 +270,8 @@ get_plot = function(x,
       ggplot2::coord_cartesian(
         ylim = c(limits_y[1], NA),  # Remove density flat line from view
         # Do not let broad group-specific change-point densities expand the observed x-range.
-        xlim = c(min(fit$data[, data_columns$par_x]), max(fit$data[, data_columns$par_x]))
+        xlim = c(min(fit$data[, data_columns$par_x]), max(fit$data[, data_columns$par_x])),
+        default = TRUE  # Users can replace it without a message
       )
   }
 
